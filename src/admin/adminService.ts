@@ -20,6 +20,7 @@ import {
   SEED_CV_VERSIONS,
   SEED_EDUCATION,
   SEED_EXPERIENCES,
+  SEED_GALLERY_ITEMS,
   SEED_PROJECTS,
   SEED_SECTIONS,
   SEED_SITE_SETTINGS,
@@ -43,6 +44,63 @@ export async function logAdminAction(action: string, resource: string, details: 
   }
 }
 
+const CORE_PORTFOLIO_COLLECTIONS = new Set([
+  'site_settings',
+  'portfolio_sections',
+  'skills',
+  'experiences',
+  'projects',
+  'certifications',
+  'education',
+  'achievements',
+  'blog_posts',
+  'gallery_items',
+  'cv_versions',
+]);
+
+async function ensurePortfolioInitializedInFirestore() {
+  const settingsRef = doc(db, 'site_settings', 'global');
+  const snap = await getDoc(settingsRef).catch(() => null);
+  if (snap && snap.exists()) return;
+
+  const batch = writeBatch(db);
+  const now = serverTimestamp();
+
+  batch.set(settingsRef, { ...SEED_SITE_SETTINGS, createdAt: now, updatedAt: now });
+  for (const sec of SEED_SECTIONS) {
+    batch.set(doc(db, 'portfolio_sections', sec.id), { ...sec, createdAt: now, updatedAt: now });
+  }
+  for (const sk of SEED_SKILLS) {
+    batch.set(doc(db, 'skills', sk.id), { ...sk, createdAt: now, updatedAt: now });
+  }
+  for (const exp of SEED_EXPERIENCES) {
+    batch.set(doc(db, 'experiences', exp.id), { ...exp, createdAt: now, updatedAt: now });
+  }
+  for (const proj of SEED_PROJECTS) {
+    batch.set(doc(db, 'projects', proj.id), { ...proj, createdAt: now, updatedAt: now });
+  }
+  for (const cert of SEED_CERTIFICATIONS) {
+    batch.set(doc(db, 'certifications', cert.id), { ...cert, createdAt: now, updatedAt: now });
+  }
+  for (const edu of SEED_EDUCATION) {
+    batch.set(doc(db, 'education', edu.id), { ...edu, createdAt: now, updatedAt: now });
+  }
+  for (const ach of SEED_ACHIEVEMENTS) {
+    batch.set(doc(db, 'achievements', ach.id), { ...ach, createdAt: now, updatedAt: now });
+  }
+  for (const post of SEED_BLOG_POSTS) {
+    batch.set(doc(db, 'blog_posts', post.id), { ...post, createdAt: now, updatedAt: now });
+  }
+  for (const item of SEED_GALLERY_ITEMS) {
+    batch.set(doc(db, 'gallery_items', item.id), { ...item, createdAt: now, updatedAt: now });
+  }
+  for (const cv of SEED_CV_VERSIONS) {
+    batch.set(doc(db, 'cv_versions', cv.id), { ...cv, createdAt: now, updatedAt: now });
+  }
+
+  await batch.commit();
+}
+
 export async function saveEntityDoc(
   collectionName: string,
   id: string,
@@ -51,6 +109,9 @@ export async function saveEntityDoc(
 ) {
   const ref = doc(db, collectionName, id);
   try {
+    if (CORE_PORTFOLIO_COLLECTIONS.has(collectionName)) {
+      await ensurePortfolioInitializedInFirestore();
+    }
     const existing = await getDoc(ref);
     const cleaned = Object.fromEntries(
       Object.entries(payload).filter(([, v]) => v !== undefined)
@@ -84,6 +145,9 @@ export async function deleteEntityDoc(
   auditSummary: string
 ) {
   try {
+    if (CORE_PORTFOLIO_COLLECTIONS.has(collectionName)) {
+      await ensurePortfolioInitializedInFirestore();
+    }
     await deleteDoc(doc(db, collectionName, id));
     await logAdminAction('DELETE', `${collectionName}/${id}`, auditSummary);
   } catch (err) {
@@ -156,6 +220,9 @@ export async function seedSamplePortfolioToFirestore() {
   }
   for (const post of SEED_BLOG_POSTS) {
     batch.set(doc(db, 'blog_posts', post.id), { ...post, createdAt: now, updatedAt: now });
+  }
+  for (const item of SEED_GALLERY_ITEMS) {
+    batch.set(doc(db, 'gallery_items', item.id), { ...item, createdAt: now, updatedAt: now });
   }
   for (const cv of SEED_CV_VERSIONS) {
     batch.set(doc(db, 'cv_versions', cv.id), { ...cv, createdAt: now, updatedAt: now });

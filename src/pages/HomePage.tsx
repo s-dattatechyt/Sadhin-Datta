@@ -1,26 +1,22 @@
 import React from 'react';
 import { usePortfolio } from '../context/PortfolioContext';
-import { sortSections } from '../utils/portfolioLogic';
+import { getMainPageSections } from '../utils/portfolioLogic';
 import {
   AboutSection,
+  AchievementsSection,
   CertificationsSection,
   ContactSection,
-  EducationAndAchievementsSection,
+  EducationSection,
   ExperienceSection,
-  FeaturedBlogSection,
-  FeaturedProjectsSection,
   HeroSection,
+  MySkillsSection,
   ResumeBannerSection,
-  SkillsSection,
+  TechnicalCapabilitiesSection,
 } from '../components/PortfolioSections';
 
 export function HomePage() {
   const { sections } = usePortfolio();
-  const ordered = sortSections(sections).filter((s) => s.enabled);
-
-  const eduSec = ordered.find((s) => s.key === 'education');
-  const achSec = ordered.find((s) => s.key === 'achievements');
-  let renderedEduAchPair = false;
+  const ordered = getMainPageSections(sections);
 
   return (
     <main>
@@ -31,26 +27,19 @@ export function HomePage() {
           case 'about':
             return <AboutSection key={sec.id} section={sec} />;
           case 'skills':
-            return <SkillsSection key={sec.id} section={sec} />;
+            return sec.id === 'sec_my_skills' ? (
+              <MySkillsSection key={sec.id} section={sec} />
+            ) : (
+              <TechnicalCapabilitiesSection key={sec.id} section={sec} />
+            );
           case 'experience':
             return <ExperienceSection key={sec.id} section={sec} />;
-          case 'projects':
-            return <FeaturedProjectsSection key={sec.id} section={sec} />;
           case 'certifications':
             return <CertificationsSection key={sec.id} section={sec} />;
           case 'education':
+            return <EducationSection key={sec.id} section={sec} />;
           case 'achievements':
-            if (renderedEduAchPair) return null;
-            renderedEduAchPair = true;
-            return (
-              <EducationAndAchievementsSection
-                key="edu-ach-pair"
-                educationSection={eduSec}
-                achievementsSection={achSec}
-              />
-            );
-          case 'blog':
-            return <FeaturedBlogSection key={sec.id} section={sec} />;
+            return <AchievementsSection key={sec.id} section={sec} />;
           case 'resume':
             return <ResumeBannerSection key={sec.id} section={sec} />;
           case 'contact':

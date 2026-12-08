@@ -137,7 +137,7 @@ service cloud.firestore {
           'secondaryColor', 'fontHeading', 'fontBody', 'defaultTheme', 'contactEmail',
           'linkedinUrl', 'githubUrl', 'websiteUrl', 'footerText', 'seoTitle',
           'seoDescription', 'ogImageUrl', 'heroPrimaryCtaLabel', 'heroSecondaryCtaLabel',
-          'sampleModeNotice', 'createdAt', 'updatedAt'
+          'heroShowPhoto', 'sampleModeNotice', 'createdAt', 'updatedAt'
         ])
         && data.id == settingId
         && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80
@@ -170,6 +170,7 @@ service cloud.firestore {
         && isOptionalString(data, 'ogImageUrl', 500)
         && isOptionalString(data, 'heroPrimaryCtaLabel', 40)
         && isOptionalString(data, 'heroSecondaryCtaLabel', 40)
+        && isOptionalBool(data, 'heroShowPhoto')
         && isOptionalString(data, 'sampleModeNotice', 240)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -429,6 +430,21 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidGalleryItem(data, itemId) {
+      return data.keys().hasAll(['id', 'title', 'category', 'imageUrl', 'isPublished', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'caption', 'imageUrl', 'isPublished', 'isSample', 'order', 'createdAt', 'updatedAt'])
+        && data.id == itemId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && isOptionalString(data, 'caption', 600)
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
+        && data.isPublished is bool
+        && isOptionalBool(data, 'isSample')
+        && data.order is int && data.order >= 0 && data.order <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Collection Match Blocks
     match /site_settings/{settingId} {
       allow get: if isValidId(settingId);
@@ -536,6 +552,14 @@ service cloud.firestore {
       allow get, list, delete: if isAdmin();
       allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming(), eventId) && incoming().createdAt == request.time;
       allow update: if false;
+    }
+
+    match /gallery_items/{itemId} {
+      allow get: if isValidId(itemId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming(), itemId) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming(), itemId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
     }
 
     match /audit_logs/{logId} {

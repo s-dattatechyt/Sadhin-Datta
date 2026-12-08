@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, Menu, X } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
+import { isSafeExternalUrl } from '../utils/portfolioLogic';
 
 export function Header() {
-  const { settings, currentPath, navigate, downloadDefaultCv } = usePortfolio();
+  const { settings, viewOptions, currentPath, navigate, downloadDefaultCv } = usePortfolio();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [studiesOpen, setStudiesOpen] = useState(false);
   const [mobileStudiesOpen, setMobileStudiesOpen] = useState(true);
@@ -40,13 +41,30 @@ export function Header() {
   };
 
   const studySubItems = [
-    { label: 'Technical Case Studies', href: '/projects' },
-    { label: 'Knowledge Hub', href: '/#blog' },
-    { label: 'Articles', href: '/blog' },
+    ...(viewOptions.nav.showCaseStudies && viewOptions.pages.projects.enabled
+      ? [{ label: 'Technical Case Studies', href: '/projects', key: 'case-studies' }]
+      : []),
+    ...(viewOptions.nav.showKnowledgeHub && viewOptions.pages.blog.enabled
+      ? [{ label: 'Knowledge Hub', href: '/blog', key: 'knowledge-hub' }]
+      : []),
+    ...(viewOptions.nav.showArticles && viewOptions.pages.blog.enabled
+      ? [{ label: 'Articles', href: '/blog', key: 'articles' }]
+      : []),
   ];
 
+  const showStudiesMenu = viewOptions.nav.showStudies && studySubItems.length > 0;
+  const showGalleryLink = viewOptions.nav.showGallery && viewOptions.pages.gallery.enabled;
+  const showResumeLink = viewOptions.nav.showResume && viewOptions.pages.resume.enabled;
+  const showContactLink = viewOptions.nav.showContact && viewOptions.pages.contact.enabled;
+  const noticeBanner = (settings.sampleModeNotice || '').trim();
+  const hasBrandLogo = isSafeExternalUrl(settings.logoUrl);
+  const normalizedSiteName = (settings.siteName || '').trim();
+  const useEditorialMonogram = !hasBrandLogo && normalizedSiteName.toLowerCase() === 'sadhin datta';
+
+  const normalizedPath = currentPath.replace(/\/+$/, '') || '/';
+  const isHomeActive = normalizedPath === '/';
   const isStudiesActive =
-    currentPath.startsWith('/projects') || currentPath.startsWith('/blog');
+    normalizedPath.startsWith('/projects') || normalizedPath.startsWith('/blog');
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
@@ -55,119 +73,166 @@ export function Header() {
     navigate(href);
   };
 
+  const navLinkClass = (active: boolean) =>
+    `text-sm font-medium whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
+      active
+        ? 'text-[#131A24] dark:text-white border-b-2 border-[#B06F42] dark:border-[#DC9666]'
+        : 'text-[#4D4740] dark:text-slate-300 hover:text-[#131A24] dark:hover:text-white'
+    }`;
+
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-sm no-print">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-        {/* Zone 1: Single-line Brand Wordmark */}
+    <header className="sticky top-0 z-40 border-b border-[#EAE0D5] dark:border-slate-800 bg-[#FAF7F2]/95 dark:bg-[#0B1120]/95 backdrop-blur-sm no-print">
+      {noticeBanner && (
+        <div className="bg-[#131A24] dark:bg-[#B06F42] text-[#FAF7F2] text-xs font-medium px-4 py-1.5 text-center">
+          {noticeBanner}
+        </div>
+      )}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-6">
+        {/* Zone 1: Single-line Brand Wordmark / Editorial Monogram */}
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, '/')}
-          className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0"
+          aria-label={normalizedSiteName || 'Home'}
+          title={normalizedSiteName || 'Home'}
+          className="inline-flex items-center gap-2.5 font-editorial text-2xl font-bold tracking-tight text-[#131A24] dark:text-white whitespace-nowrap shrink-0"
         >
-          {settings.siteName}
+          {hasBrandLogo && (
+            <img
+              src={settings.logoUrl}
+              alt={`${settings.siteName} logo`}
+              className="h-6 w-auto rounded object-contain"
+              referrerPolicy="no-referrer"
+            />
+          )}
+          {useEditorialMonogram ? (
+            <span>
+              SD<span className="text-[#B06F42] dark:text-[#DC9666]">.</span>
+            </span>
+          ) : (
+            <span className="text-lg sm:text-xl">{settings.siteName}</span>
+          )}
         </a>
 
         {/* Zone 2: Concise single-line navigation links + Technical Knowledge Studies dropdown */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-5 lg:gap-7">
           <a
-            href="/#about"
-            onClick={(e) => handleLinkClick(e, '/#about')}
-            className="text-sm font-medium whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors hover:underline underline-offset-4"
+            href="/"
+            onClick={(e) => handleLinkClick(e, '/')}
+            className={navLinkClass(isHomeActive)}
           >
-            About
+            Home
           </a>
 
-          <div ref={dropdownRef} className="relative">
-            <button
-              type="button"
-              aria-expanded={studiesOpen}
-              aria-haspopup="menu"
-              onClick={() => setStudiesOpen((prev) => !prev)}
-              className={`inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors hover:underline underline-offset-4 ${
-                isStudiesActive
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
+          {viewOptions.nav.showAbout && (
+            <a
+              href="/#about"
+              onClick={(e) => handleLinkClick(e, '/#about')}
+              className={navLinkClass(false)}
             >
-              <span>Technical Knowledge Studies</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform ${studiesOpen ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
+              About
+            </a>
+          )}
 
-            {studiesOpen && (
-              <div
-                role="menu"
-                aria-label="Technical Knowledge Studies suboptions"
-                className="absolute left-0 mt-2 w-60 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 shadow-lg z-50"
+          {showStudiesMenu && (
+            <div ref={dropdownRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={studiesOpen}
+                aria-haspopup="menu"
+                onClick={() => setStudiesOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1 pb-0.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  isStudiesActive
+                    ? 'text-[#131A24] dark:text-white border-b-2 border-[#B06F42] dark:border-[#DC9666]'
+                    : 'text-[#4D4740] dark:text-slate-300 hover:text-[#131A24] dark:hover:text-white'
+                }`}
               >
-                {studySubItems.map((sub) => {
-                  const active =
-                    sub.href !== '/#blog' && currentPath.startsWith(sub.href);
-                  return (
-                    <a
-                      key={sub.href}
-                      role="menuitem"
-                      href={sub.href}
-                      onClick={(e) => handleLinkClick(e, sub.href)}
-                      className={`block px-4 py-2 text-sm transition-colors ${
-                        active
-                          ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-medium'
-                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      {sub.label}
-                    </a>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                <span>Technical Knowledge Studies</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${studiesOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
 
-          <a
-            href="/resume"
-            onClick={(e) => handleLinkClick(e, '/resume')}
-            className={`text-sm font-medium whitespace-nowrap shrink-0 transition-colors hover:underline underline-offset-4 ${
-              currentPath.startsWith('/resume')
-                ? 'text-blue-600 dark:text-blue-400'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Resume
-          </a>
+              {studiesOpen && (
+                <div
+                  role="menu"
+                  aria-label="Technical Knowledge Studies suboptions"
+                  className="absolute left-0 mt-2.5 w-60 rounded-xl border border-[#EAE0D5] dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 shadow-lg z-50"
+                >
+                  {studySubItems.map((sub) => {
+                    const active = normalizedPath.startsWith(sub.href);
+                    return (
+                      <a
+                        key={sub.key}
+                        role="menuitem"
+                        href={sub.href}
+                        onClick={(e) => handleLinkClick(e, sub.href)}
+                        className={`block px-4 py-2 text-sm transition-colors ${
+                          active
+                            ? 'bg-[#FAF7F2] dark:bg-slate-800 text-[#B06F42] dark:text-[#DC9666] font-semibold'
+                            : 'text-[#2F2C28] dark:text-slate-200 hover:bg-[#FAF7F2] dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {sub.label}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
-          <a
-            href="/contact"
-            onClick={(e) => handleLinkClick(e, '/contact')}
-            className={`text-sm font-medium whitespace-nowrap shrink-0 transition-colors hover:underline underline-offset-4 ${
-              currentPath.startsWith('/contact')
-                ? 'text-blue-600 dark:text-blue-400'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Contact
-          </a>
+          {showGalleryLink && (
+            <a
+              href="/gallery"
+              onClick={(e) => handleLinkClick(e, '/gallery')}
+              className={navLinkClass(normalizedPath.startsWith('/gallery'))}
+            >
+              Gallery
+            </a>
+          )}
+
+          {showResumeLink && (
+            <a
+              href="/resume"
+              onClick={(e) => handleLinkClick(e, '/resume')}
+              className={navLinkClass(normalizedPath.startsWith('/resume'))}
+            >
+              Resume
+            </a>
+          )}
+
+          {showContactLink && (
+            <a
+              href="/contact"
+              onClick={(e) => handleLinkClick(e, '/contact')}
+              className={navLinkClass(normalizedPath.startsWith('/contact'))}
+            >
+              Contact
+            </a>
+          )}
         </nav>
 
-        {/* Zone 3: 1 primary action */}
+        {/* Zone 3: Primary Pill CTA */}
         <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={handleCvDownload}
-            disabled={downloading}
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
-          >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            {downloading ? 'Preparing CV...' : settings.heroPrimaryCtaLabel || 'Download CV'}
-          </button>
+          {viewOptions.nav.showCvButton && (
+            <button
+              type="button"
+              onClick={handleCvDownload}
+              disabled={downloading}
+              className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-full bg-[#131A24] text-[#FAF7F2] hover:bg-[#232E3F] dark:bg-[#B06F42] dark:text-white dark:hover:bg-[#9B5E34] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B06F42] disabled:opacity-60"
+            >
+              <span>{downloading ? 'Preparing CV...' : settings.heroPrimaryCtaLabel || 'Download CV'}</span>
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#DFD4C6] dark:border-slate-800 text-[#131A24] dark:text-slate-200 hover:bg-[#F3ECE2] dark:hover:bg-slate-800"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -176,71 +241,99 @@ export function Header() {
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] px-4 py-4 space-y-1.5">
+        <div className="md:hidden border-t border-[#EAE0D5] dark:border-slate-800 bg-[#FAF7F2] dark:bg-[#0B1120] px-4 py-4 space-y-1.5">
           <a
-            href="/#about"
-            onClick={(e) => handleLinkClick(e, '/#about')}
-            className="block py-2.5 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            href="/"
+            onClick={(e) => handleLinkClick(e, '/')}
+            className="block py-2.5 px-3 rounded-lg text-sm font-medium text-[#131A24] dark:text-slate-200 hover:bg-[#F1E9DD] dark:hover:bg-slate-800"
           >
-            About
+            Home
           </a>
 
-          <div className="rounded-lg border border-slate-100 dark:border-slate-800/80">
+          {viewOptions.nav.showAbout && (
+            <a
+              href="/#about"
+              onClick={(e) => handleLinkClick(e, '/#about')}
+              className="block py-2.5 px-3 rounded-lg text-sm font-medium text-[#131A24] dark:text-slate-200 hover:bg-[#F1E9DD] dark:hover:bg-slate-800"
+            >
+              About
+            </a>
+          )}
+
+          {showStudiesMenu && (
+            <div className="rounded-lg border border-[#EAE0D5] dark:border-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setMobileStudiesOpen((prev) => !prev)}
+                aria-expanded={mobileStudiesOpen}
+                className="w-full flex items-center justify-between py-2.5 px-3 text-sm font-medium text-[#131A24] dark:text-slate-100 hover:bg-[#F1E9DD] dark:hover:bg-slate-800 rounded-lg"
+              >
+                <span>Technical Knowledge Studies</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${mobileStudiesOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {mobileStudiesOpen && (
+                <div className="pl-4 pb-2 space-y-1">
+                  {studySubItems.map((sub) => (
+                    <a
+                      key={sub.key}
+                      href={sub.href}
+                      onClick={(e) => handleLinkClick(e, sub.href)}
+                      className="block py-2 px-3 rounded-lg text-sm text-[#4D4740] dark:text-slate-300 hover:bg-[#F1E9DD] dark:hover:bg-slate-800"
+                    >
+                      {sub.label}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showGalleryLink && (
+            <a
+              href="/gallery"
+              onClick={(e) => handleLinkClick(e, '/gallery')}
+              className="block py-2.5 px-3 rounded-lg text-sm font-medium text-[#131A24] dark:text-slate-200 hover:bg-[#F1E9DD] dark:hover:bg-slate-800"
+            >
+              Gallery
+            </a>
+          )}
+
+          {showResumeLink && (
+            <a
+              href="/resume"
+              onClick={(e) => handleLinkClick(e, '/resume')}
+              className="block py-2.5 px-3 rounded-lg text-sm font-medium text-[#131A24] dark:text-slate-200 hover:bg-[#F1E9DD] dark:hover:bg-slate-800"
+            >
+              Resume
+            </a>
+          )}
+
+          {showContactLink && (
+            <a
+              href="/contact"
+              onClick={(e) => handleLinkClick(e, '/contact')}
+              className="block py-2.5 px-3 rounded-lg text-sm font-medium text-[#131A24] dark:text-slate-200 hover:bg-[#F1E9DD] dark:hover:bg-slate-800"
+            >
+              Contact
+            </a>
+          )}
+
+          {viewOptions.nav.showCvButton && (
             <button
               type="button"
-              onClick={() => setMobileStudiesOpen((prev) => !prev)}
-              aria-expanded={mobileStudiesOpen}
-              className="w-full flex items-center justify-between py-2.5 px-3 text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
+              onClick={() => {
+                setMobileOpen(false);
+                handleCvDownload();
+              }}
+              className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-full bg-[#131A24] text-[#FAF7F2] dark:bg-[#B06F42] dark:text-white"
             >
-              <span>Technical Knowledge Studies</span>
-              <ChevronDown
-                className={`w-4 h-4 transition-transform ${mobileStudiesOpen ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
+              <Download className="w-4 h-4" aria-hidden="true" />
+              {settings.heroPrimaryCtaLabel || 'Download CV'}
             </button>
-            {mobileStudiesOpen && (
-              <div className="pl-4 pb-2 space-y-1">
-                {studySubItems.map((sub) => (
-                  <a
-                    key={sub.href}
-                    href={sub.href}
-                    onClick={(e) => handleLinkClick(e, sub.href)}
-                    className="block py-2 px-3 rounded-lg text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    {sub.label}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <a
-            href="/resume"
-            onClick={(e) => handleLinkClick(e, '/resume')}
-            className="block py-2.5 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            Resume
-          </a>
-
-          <a
-            href="/contact"
-            onClick={(e) => handleLinkClick(e, '/contact')}
-            className="block py-2.5 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            Contact
-          </a>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              handleCvDownload();
-            }}
-            className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600"
-          >
-            <Download className="w-4 h-4" aria-hidden="true" />
-            {settings.heroPrimaryCtaLabel || 'Download CV'}
-          </button>
+          )}
         </div>
       )}
     </header>

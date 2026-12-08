@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, Edit2, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, Edit2, AlertTriangle, Upload } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import type {
   AchievementItem,
@@ -7,6 +7,7 @@ import type {
   CertificationItem,
   EducationItem,
   ExperienceItem,
+  GalleryItem,
   ProjectItem,
   SkillItem,
   SkillProficiency,
@@ -17,7 +18,8 @@ import {
   slugify,
   validateSanitizedConfig,
 } from '../utils/portfolioLogic';
-import { deleteEntityDoc, saveEntityDoc } from './adminService';
+import { deleteEntityDoc, saveEntityDoc, uploadFileAuthenticated } from './adminService';
+import { HighlightSampleText } from '../components/HighlightSampleText';
 
 export type CrudDomain =
   | 'projects'
@@ -27,9 +29,12 @@ export type CrudDomain =
   | 'education'
   | 'achievements'
   | 'blog'
+  | 'gallery'
   | 'testimonials';
 
 const SKILL_CATEGORIES = [
+  'Capability Domain',
+  'My Skills',
   'Routing & Switching',
   'ISP Network Operations',
   'MikroTik & RouterOS',
@@ -53,6 +58,14 @@ const PROJECT_CATEGORIES = [
   'Home Lab & Virtualization',
 ];
 
+const GALLERY_CATEGORIES = [
+  'Core & POP Infrastructure',
+  'FTTH & OLT Hardware',
+  'NOC & Lab Setup',
+  'Field Fiber Deployment',
+  'Events & Workshops',
+];
+
 export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
   const {
     projects,
@@ -62,6 +75,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
     education,
     achievements,
     blogPosts,
+    galleryItems,
     testimonials,
     refreshPortfolio,
   } = usePortfolio();
@@ -70,6 +84,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Generic state forms per domain
   const [projForm, setProjForm] = useState<Partial<ProjectItem>>({
@@ -77,6 +92,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
     diagramType: 'bgp-core',
     featured: false,
     isPublished: true,
+    isSample: false,
     objectives: [],
     technologies: [],
     implementationSteps: [],
@@ -95,12 +111,14 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
   const [skillForm, setSkillForm] = useState<Partial<SkillItem>>({
     category: 'Routing & Switching',
     proficiency: 'Production Experience',
+    isSample: false,
     order: skills.length + 1,
   });
 
   const [certForm, setCertForm] = useState<Partial<CertificationItem>>({
     kind: 'certification',
     skillsCovered: [],
+    isSample: false,
     order: certifications.length + 1,
   });
 
@@ -111,6 +129,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
 
   const [achForm, setAchForm] = useState<Partial<AchievementItem>>({
     category: 'Achievement',
+    isSample: false,
     order: achievements.length + 1,
   });
 
@@ -120,7 +139,15 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
     codeLanguage: 'routeros',
     featured: false,
     isPublished: true,
+    isSample: false,
     publishedAt: new Date().toISOString().slice(0, 10),
+  });
+
+  const [galleryForm, setGalleryForm] = useState<Partial<GalleryItem>>({
+    category: GALLERY_CATEGORIES[0],
+    isPublished: true,
+    isSample: false,
+    order: galleryItems.length + 1,
   });
 
   const [testForm, setTestForm] = useState<Partial<TestimonialItem>>({
@@ -135,6 +162,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
       diagramType: 'bgp-core',
       featured: false,
       isPublished: true,
+      isSample: false,
       objectives: [],
       technologies: [],
       implementationSteps: [],
@@ -142,19 +170,56 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
       order: projects.length + 1,
     });
     setExpForm({ isCurrent: false, responsibilities: [], contributions: [], achievements: [], order: experiences.length + 1 });
-    setSkillForm({ category: 'Routing & Switching', proficiency: 'Production Experience', order: skills.length + 1 });
-    setCertForm({ kind: 'certification', skillsCovered: [], order: certifications.length + 1 });
+    setSkillForm({ category: 'Routing & Switching', proficiency: 'Production Experience', isSample: false, order: skills.length + 1 });
+    setCertForm({ kind: 'certification', skillsCovered: [], isSample: false, order: certifications.length + 1 });
     setEduForm({ coursework: [], order: education.length + 1 });
-    setAchForm({ category: 'Achievement', order: achievements.length + 1 });
+    setAchForm({ category: 'Achievement', isSample: false, order: achievements.length + 1 });
     setBlogForm({
       category: 'BGP & Routing',
       tags: [],
       codeLanguage: 'routeros',
       featured: false,
       isPublished: true,
+      isSample: false,
       publishedAt: new Date().toISOString().slice(0, 10),
     });
+    setGalleryForm({
+      category: GALLERY_CATEGORIES[0],
+      isPublished: true,
+      isSample: false,
+      order: galleryItems.length + 1,
+    });
     setTestForm({ isPublished: true, order: testimonials.length + 1 });
+  };
+
+  const handleGalleryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const uploaded = await uploadFileAuthenticated(file, 'media');
+      if (uploaded.kind !== 'image') {
+        throw new Error('Please choose a PNG, JPEG, or WEBP image file for the gallery.');
+      }
+      await saveEntityDoc(
+        'media_assets',
+        uploaded.id,
+        {
+          ...uploaded,
+          altText: galleryForm.title?.trim() || file.name,
+        },
+        `Uploaded gallery image ${uploaded.fileName}`
+      );
+      setGalleryForm((prev) => ({ ...prev, imageUrl: uploaded.url }));
+      setStatusMsg(`Uploaded ${uploaded.fileName} and populated Image URL.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Image upload failed.');
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
   };
 
   const handleDelete = async (collectionName: string, id: string, label: string) => {
@@ -198,7 +263,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           docsUrl: projForm.docsUrl || '',
           featured: Boolean(projForm.featured),
           isPublished: projForm.isPublished !== false,
-          isSample: false,
+          isSample: Boolean(projForm.isSample),
           order: Number(projForm.order) || 1,
         };
         await saveEntityDoc('projects', id, payload, `Saved project ${payload.title}`);
@@ -218,7 +283,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           contributions: expForm.contributions || [],
           achievements: expForm.achievements || [],
           order: Number(expForm.order) || 1,
-          isSample: false,
+          isSample: Boolean(expForm.isSample),
         };
         await saveEntityDoc('experiences', id, payload, `Saved experience ${payload.role} at ${payload.company}`);
       } else if (domain === 'skills') {
@@ -231,7 +296,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           description: (skillForm.description || '').trim(),
           tools: skillForm.tools || '',
           order: Number(skillForm.order) || 1,
-          isSample: false,
+          isSample: Boolean(skillForm.isSample),
         };
         await saveEntityDoc('skills', id, payload, `Saved skill ${payload.name}`);
       } else if (domain === 'certifications') {
@@ -248,7 +313,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           certificateAssetUrl: certForm.certificateAssetUrl || '',
           skillsCovered: certForm.skillsCovered || [],
           order: Number(certForm.order) || 1,
-          isSample: false,
+          isSample: Boolean(certForm.isSample),
         };
         await saveEntityDoc('certifications', id, payload, `Saved credential ${payload.name}`);
       } else if (domain === 'education') {
@@ -262,7 +327,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           coursework: eduForm.coursework || [],
           academicProjects: eduForm.academicProjects || '',
           order: Number(eduForm.order) || 1,
-          isSample: false,
+          isSample: Boolean(eduForm.isSample),
         };
         await saveEntityDoc('education', id, payload, `Saved education ${payload.degree}`);
       } else if (domain === 'achievements') {
@@ -276,7 +341,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           description: achForm.description || '',
           linkUrl: achForm.linkUrl || '',
           order: Number(achForm.order) || 1,
-          isSample: false,
+          isSample: Boolean(achForm.isSample),
         };
         await saveEntityDoc('achievements', id, payload, `Saved achievement ${payload.title}`);
       } else if (domain === 'blog') {
@@ -296,12 +361,25 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           readingTimeMinutes: calculateReadingTime(content),
           featured: Boolean(blogForm.featured),
           isPublished: blogForm.isPublished !== false,
-          isSample: false,
+          isSample: Boolean(blogForm.isSample),
           seoTitle: blogForm.seoTitle || '',
           seoDescription: blogForm.seoDescription || '',
           publishedAt: blogForm.publishedAt || new Date().toISOString().slice(0, 10),
         };
         await saveEntityDoc('blog_posts', id, payload, `Saved article ${payload.title}`);
+      } else if (domain === 'gallery') {
+        const id = editingId || `gal_${Date.now()}`;
+        const payload = {
+          id,
+          title: (galleryForm.title || '').trim(),
+          category: (galleryForm.category || GALLERY_CATEGORIES[0]).trim(),
+          caption: (galleryForm.caption || '').trim(),
+          imageUrl: (galleryForm.imageUrl || '').trim(),
+          isPublished: galleryForm.isPublished !== false,
+          isSample: Boolean(galleryForm.isSample),
+          order: Number(galleryForm.order) || 1,
+        };
+        await saveEntityDoc('gallery_items', id, payload, `Saved gallery photo ${payload.title}`);
       } else if (domain === 'testimonials') {
         const id = editingId || `test_${Date.now()}`;
         const payload = {
@@ -353,6 +431,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
     education: 'Education',
     achievements: 'Achievements & Community',
     blog: 'Knowledge Hub (Articles)',
+    gallery: 'Photo Gallery',
     testimonials: 'Testimonials',
   };
 
@@ -531,7 +610,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               onChange={(e) => setProjForm({ ...projForm, docsUrl: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
-            <div className="flex items-center gap-6 text-xs">
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -547,6 +626,14 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                   onChange={(e) => setProjForm({ ...projForm, isPublished: e.target.checked })}
                 />
                 <span>Published</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(projForm.isSample)}
+                  onChange={(e) => setProjForm({ ...projForm, isSample: e.target.checked })}
+                />
+                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
               </label>
             </div>
           </div>
@@ -644,7 +731,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
-              placeholder="Skill Title *"
+              placeholder="Skill or Capability Name (e.g. Networking or Routing) *"
               value={skillForm.name || ''}
               onChange={(e) => setSkillForm({ ...skillForm, name: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -669,7 +756,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             </select>
             <input
               type="text"
-              placeholder="Tools / Platforms (e.g. FRR, Winbox, NetBox)"
+              placeholder='Tags (Cisco IOS, VLANs) or Bar ("90% | blue")'
               value={skillForm.tools || ''}
               onChange={(e) => setSkillForm({ ...skillForm, tools: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -682,6 +769,27 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               onChange={(e) => setSkillForm({ ...skillForm, description: e.target.value })}
               className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span>Order:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={skillForm.order ?? 1}
+                  onChange={(e) => setSkillForm({ ...skillForm, order: Number(e.target.value) })}
+                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(skillForm.isSample)}
+                  onChange={(e) => setSkillForm({ ...skillForm, isSample: e.target.checked })}
+                />
+                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
+              </label>
+            </div>
           </div>
         )}
 
@@ -698,7 +806,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
-              placeholder="Certification / Training Name *"
+              placeholder="Name (e.g. MTCNA — MikroTik Certified Network Associate) *"
               value={certForm.name || ''}
               onChange={(e) => setCertForm({ ...certForm, name: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -714,7 +822,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
-              placeholder="Issue Date (e.g. 2025-06) *"
+              placeholder="Issue Date (e.g. 2025) *"
               value={certForm.issueDate || ''}
               onChange={(e) => setCertForm({ ...certForm, issueDate: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -735,11 +843,39 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              placeholder="Badge / Logo Image URL (optional)"
+              value={certForm.certificateAssetUrl || ''}
+              onChange={(e) => setCertForm({ ...certForm, certificateAssetUrl: e.target.value })}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <input
+              type="text"
               placeholder="Skills Covered (comma-separated)"
               value={(certForm.skillsCovered || []).join(', ')}
               onChange={(e) => setCertForm({ ...certForm, skillsCovered: splitCsv(e.target.value) })}
-              className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span>Order:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={certForm.order ?? 1}
+                  onChange={(e) => setCertForm({ ...certForm, order: Number(e.target.value) })}
+                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(certForm.isSample)}
+                  onChange={(e) => setCertForm({ ...certForm, isSample: e.target.checked })}
+                />
+                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
+              </label>
+            </div>
           </div>
         )}
 
@@ -839,6 +975,14 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               onChange={(e) => setAchForm({ ...achForm, description: e.target.value })}
               className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
+            <label className="md:col-span-2 inline-flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(achForm.isSample)}
+                onChange={(e) => setAchForm({ ...achForm, isSample: e.target.checked })}
+              />
+              <span><HighlightSampleText text="Mark as Sample Entry" /></span>
+            </label>
           </div>
         )}
 
@@ -897,7 +1041,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               onChange={(e) => setBlogForm({ ...blogForm, codeSnippet: e.target.value })}
               className="md:col-span-2 px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
-            <div className="flex items-center gap-6 text-xs">
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -913,6 +1057,93 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                   onChange={(e) => setBlogForm({ ...blogForm, isPublished: e.target.checked })}
                 />
                 <span>Published</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(blogForm.isSample)}
+                  onChange={(e) => setBlogForm({ ...blogForm, isSample: e.target.checked })}
+                />
+                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
+              </label>
+            </div>
+          </div>
+        )}
+
+        {domain === 'gallery' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input
+              type="text"
+              required
+              placeholder="Photo Title *"
+              value={galleryForm.title || ''}
+              onChange={(e) => setGalleryForm({ ...galleryForm, title: e.target.value })}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <select
+              value={galleryForm.category || GALLERY_CATEGORIES[0]}
+              onChange={(e) => setGalleryForm({ ...galleryForm, category: e.target.value })}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            >
+              {GALLERY_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <div className="md:col-span-2 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+              <input
+                type="text"
+                required
+                placeholder="Image URL (paste path or upload photo) *"
+                value={galleryForm.imageUrl || ''}
+                onChange={(e) => setGalleryForm({ ...galleryForm, imageUrl: e.target.value })}
+                className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <label className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleGalleryImageUpload}
+                  disabled={uploadingImage}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <textarea
+              rows={2}
+              placeholder="Photo Caption / Technical Context"
+              value={galleryForm.caption || ''}
+              onChange={(e) => setGalleryForm({ ...galleryForm, caption: e.target.value })}
+              className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span>Order:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={galleryForm.order ?? 1}
+                  onChange={(e) => setGalleryForm({ ...galleryForm, order: Number(e.target.value) })}
+                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={galleryForm.isPublished !== false}
+                  onChange={(e) => setGalleryForm({ ...galleryForm, isPublished: e.target.checked })}
+                />
+                <span>Published</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(galleryForm.isSample)}
+                  onChange={(e) => setGalleryForm({ ...galleryForm, isSample: e.target.checked })}
+                />
+                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
               </label>
             </div>
           </div>
@@ -986,9 +1217,17 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             projects.map((p) => (
               <div key={p.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{p.title}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <HighlightSampleText text={p.title} />
+                  </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {p.category} · {p.isPublished ? 'Published' : 'Draft'}
+                    <HighlightSampleText text={p.category} /> · {p.isPublished ? 'Published' : 'Draft'}
+                    {p.isSample ? (
+                      <>
+                        {' · '}
+                        <HighlightSampleText text="Sample" />
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1020,10 +1259,16 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    {item.role} — {item.company}
+                    <HighlightSampleText text={`${item.role} — ${item.company}`} />
                   </p>
                   <p className="text-xs font-mono text-slate-500">
                     {item.startDate} to {item.isCurrent ? 'Present' : item.endDate}
+                    {item.isSample ? (
+                      <>
+                        {' · '}
+                        <HighlightSampleText text="Sample" />
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1054,8 +1299,18 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             skills.map((item) => (
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{item.name}</p>
-                  <p className="text-xs text-slate-500">{item.category} · {item.proficiency}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <HighlightSampleText text={item.name} />
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <HighlightSampleText text={`${item.category} · ${item.proficiency}`} />
+                    {item.isSample ? (
+                      <>
+                        {' · '}
+                        <HighlightSampleText text="Sample" />
+                      </>
+                    ) : null}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -1085,8 +1340,18 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             certifications.map((item) => (
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{item.name}</p>
-                  <p className="text-xs text-slate-500">{item.kind} · {item.issuer}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <HighlightSampleText text={item.name} />
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <HighlightSampleText text={`${item.kind} · ${item.issuer}`} />
+                    {item.isSample ? (
+                      <>
+                        {' · '}
+                        <HighlightSampleText text="Sample" />
+                      </>
+                    ) : null}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -1116,8 +1381,18 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             education.map((item) => (
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{item.degree}</p>
-                  <p className="text-xs text-slate-500">{item.institution} · {item.period}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <HighlightSampleText text={item.degree} />
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <HighlightSampleText text={`${item.institution} · ${item.period}`} />
+                    {item.isSample ? (
+                      <>
+                        {' · '}
+                        <HighlightSampleText text="Sample" />
+                      </>
+                    ) : null}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -1147,8 +1422,18 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             achievements.map((item) => (
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{item.title}</p>
-                  <p className="text-xs text-slate-500">{item.category} · {item.date}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <HighlightSampleText text={item.title} />
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <HighlightSampleText text={`${item.category} · ${item.date}`} />
+                    {item.isSample ? (
+                      <>
+                        {' · '}
+                        <HighlightSampleText text="Sample" />
+                      </>
+                    ) : null}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -1178,9 +1463,17 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             blogPosts.map((item) => (
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{item.title}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <HighlightSampleText text={item.title} />
+                  </p>
                   <p className="text-xs text-slate-500">
-                    {item.category} · {item.readingTimeMinutes} min · {item.isPublished ? 'Published' : 'Draft'}
+                    <HighlightSampleText text={item.category} /> · {item.readingTimeMinutes} min · {item.isPublished ? 'Published' : 'Draft'}
+                    {item.isSample ? (
+                      <>
+                        {' · '}
+                        <HighlightSampleText text="Sample" />
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1207,6 +1500,54 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               </div>
             ))}
 
+          {domain === 'gallery' &&
+            galleryItems.map((item) => (
+              <div key={item.id} className="p-4 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-16 h-11 rounded object-cover border border-slate-200 dark:border-slate-800 shrink-0 bg-slate-100 dark:bg-slate-800"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      <HighlightSampleText text={item.title} />
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      <HighlightSampleText text={item.category} /> · {item.isPublished ? 'Published' : 'Hidden'}
+                      {item.isSample ? (
+                        <>
+                          {' · '}
+                          <HighlightSampleText text="Sample" />
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`Edit ${item.title}`}
+                    onClick={() => {
+                      setEditingId(item.id);
+                      setGalleryForm(item);
+                    }}
+                    className="p-2 rounded border border-slate-200 dark:border-slate-700"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${item.title}`}
+                    onClick={() => handleDelete('gallery_items', item.id, item.title)}
+                    className="p-2 rounded border border-slate-200 dark:border-slate-700 text-red-600"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+
           {domain === 'testimonials' &&
             (testimonials.length === 0 ? (
               <p className="p-6 text-xs text-slate-500">
@@ -1217,9 +1558,11 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                 <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                      {item.authorName} — {item.organization}
+                      <HighlightSampleText text={`${item.authorName} — ${item.organization}`} />
                     </p>
-                    <p className="text-xs text-slate-500 truncate">{item.quote}</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      <HighlightSampleText text={item.quote} />
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button

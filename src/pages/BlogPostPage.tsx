@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { CodeBlock } from '../components/CodeBlock';
+import { HighlightSampleText } from '../components/HighlightSampleText';
 
 export function BlogPostPage({ slug }: { slug: string }) {
   const { blogPosts, navigate, recordEvent, settings } = usePortfolio();
@@ -56,7 +57,7 @@ export function BlogPostPage({ slug }: { slug: string }) {
           </button>
 
           <p className="mt-6 text-xs text-slate-500 dark:text-slate-400">
-            <span>{post.category}</span>
+            <span><HighlightSampleText text={post.category} /></span>
             <span className="mx-1.5" aria-hidden="true">·</span>
             <span className="tabular-nums">{post.readingTimeMinutes} min read</span>
             {post.publishedAt && (
@@ -65,15 +66,21 @@ export function BlogPostPage({ slug }: { slug: string }) {
                 <span className="font-mono">{post.publishedAt}</span>
               </>
             )}
+            {post.isSample && (
+              <>
+                <span className="mx-1.5" aria-hidden="true">·</span>
+                <span><HighlightSampleText text="Sample Article" /></span>
+              </>
+            )}
           </p>
 
           <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
-            {post.title}
+            <HighlightSampleText text={post.title} />
           </h1>
 
           {post.tags.length > 0 && (
             <p className="mt-3 text-xs font-mono text-slate-500 dark:text-slate-400">
-              Tags: {post.tags.join(' · ')}
+              Tags: <HighlightSampleText text={post.tags.join(' · ')} />
             </p>
           )}
         </div>
@@ -91,7 +98,7 @@ export function BlogPostPage({ slug }: { slug: string }) {
 
         <div className="space-y-5 text-base text-slate-700 dark:text-slate-200 leading-relaxed">
           {post.content.split('\n\n').map((para, idx) => (
-            <p key={idx}>{para}</p>
+            <p key={idx}><HighlightSampleText text={para} /></p>
           ))}
         </div>
 

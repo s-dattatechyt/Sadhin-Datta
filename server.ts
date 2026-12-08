@@ -1,5 +1,6 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import crypto from 'crypto';
 import helmet from 'helmet';
@@ -8,7 +9,7 @@ import { createServer as createViteServer } from 'vite';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import firebaseConfig from './firebase-applet-config.json';
-import { buildResumePdfBytes } from './src/utils/portfolioLogic.ts';
+import { buildResumePdfBytes, stripViteClientHmrConnect } from './src/utils/portfolioLogic.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'sadhindatta.techyt@gmail.com').toLowerCase();
@@ -32,8 +33,10 @@ app.use(
   helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
-    frameguard: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    frameguard: false,
   })
 );
 app.use(express.json({ limit: '1mb' }));
@@ -310,6 +313,7 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
     '/blog/bgp-route-flap-dampening-troubleshooting',
     '/blog/mikrotik-fasttrack-queue-tree-architecture',
     '/blog/gpon-optical-budget-troubleshooting',
+    '/gallery',
     '/resume',
     '/contact',
   ];
@@ -321,11 +325,33 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
 });
 
 async function startServer() {
+  const httpServer = http.createServer(app);
+  const disableHmr = process.env.DISABLE_HMR === 'true';
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: disableHmr ? false : { server: httpServer },
+        ws: disableHmr ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
+
+    if (disableHmr) {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest('/@vite/client');
+          if (!result) return next();
+          res.setHeader('Content-Type', 'application/javascript');
+          res.setHeader('Cache-Control', 'no-cache');
+          return res.send(stripViteClientHmrConnect(result.code));
+        } catch {
+          return next();
+        }
+      });
+    }
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
@@ -335,7 +361,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Portfolio server listening on http://localhost:${PORT}`);
   });
 }

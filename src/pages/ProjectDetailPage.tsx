@@ -4,6 +4,7 @@ import { usePortfolio } from '../context/PortfolioContext';
 import { isSafeExternalUrl } from '../utils/portfolioLogic';
 import { NetworkDiagram } from '../components/NetworkDiagram';
 import { CodeBlock } from '../components/CodeBlock';
+import { HighlightSampleText } from '../components/HighlightSampleText';
 
 export function ProjectDetailPage({ slug }: { slug: string }) {
   const { projects, navigate, recordEvent, settings } = usePortfolio();
@@ -63,17 +64,17 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
             {project.isSample && (
               <>
                 <span className="mx-1.5" aria-hidden="true">·</span>
-                <span>Sanitized Sample Architecture</span>
+                <span><HighlightSampleText text="Sanitized Sample Architecture" /></span>
               </>
             )}
           </p>
 
           <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
-            {project.title}
+            <HighlightSampleText text={project.title} />
           </h1>
 
           <p className="mt-4 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            {project.overview}
+            <HighlightSampleText text={project.overview} />
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-4 text-xs">
@@ -121,7 +122,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
                 Problem Statement
               </h2>
               <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {project.problemStatement}
+                <HighlightSampleText text={project.problemStatement} />
               </p>
             </div>
           )}
@@ -132,7 +133,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
               </h2>
               <ul className="mt-2.5 space-y-2 text-sm text-slate-600 dark:text-slate-300 list-disc pl-5">
                 {project.objectives.map((obj, idx) => (
-                  <li key={idx}>{obj}</li>
+                  <li key={idx}><HighlightSampleText text={obj} /></li>
                 ))}
               </ul>
             </div>
@@ -146,7 +147,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
           </h2>
           {project.architectureSummary && (
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              {project.architectureSummary}
+              <HighlightSampleText text={project.architectureSummary} />
             </p>
           )}
           <NetworkDiagram kind={project.diagramType || 'bgp-core'} />
@@ -210,7 +211,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
                 Troubleshooting &amp; Verification
               </h2>
               <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {project.troubleshooting}
+                <HighlightSampleText text={project.troubleshooting} />
               </p>
             </div>
           )}
@@ -220,7 +221,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
                 Results &amp; Lessons Learned
               </h2>
               <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {project.resultsAndLessons}
+                <HighlightSampleText text={project.resultsAndLessons} />
               </p>
             </div>
           )}

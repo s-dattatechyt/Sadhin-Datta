@@ -12,6 +12,7 @@ import { AdminPage } from './pages/AdminPage';
 import { BlogPage } from './pages/BlogPage';
 import { BlogPostPage } from './pages/BlogPostPage';
 import { ContactPage } from './pages/ContactPage';
+import { GalleryPage } from './pages/GalleryPage';
 import { HomePage } from './pages/HomePage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -32,6 +33,8 @@ function AppRouter() {
     page = <BlogPage />;
   } else if (path.startsWith('/blog/')) {
     page = <BlogPostPage slug={path.slice('/blog/'.length)} />;
+  } else if (path === '/gallery') {
+    page = <GalleryPage />;
   } else if (path === '/resume') {
     page = <ResumePage />;
   } else if (path === '/contact') {
@@ -45,9 +48,15 @@ function AppRouter() {
   const isAdminRoute = path === '/admin';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-[#0B1120] dark:text-slate-100">
+    <div
+      className={
+        isAdminRoute
+          ? 'min-h-screen md:h-screen md:overflow-hidden flex flex-col bg-slate-100 text-slate-900 dark:bg-[#070B14] dark:text-slate-100'
+          : 'min-h-screen flex flex-col bg-[#FAF7F2] text-[#131A24] dark:bg-[#0B1120] dark:text-slate-100'
+      }
+    >
       <Header />
-      <div className="flex-1">{page}</div>
+      <div className={isAdminRoute ? 'flex-1 min-h-0 flex flex-col' : 'flex-1'}>{page}</div>
       {!isAdminRoute && <Footer />}
     </div>
   );

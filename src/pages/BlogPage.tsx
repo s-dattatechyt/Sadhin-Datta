@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { filterBlogPosts } from '../utils/portfolioLogic';
+import { HighlightSampleText } from '../components/HighlightSampleText';
 
 export function BlogPage() {
-  const { blogPosts, navigate } = usePortfolio();
+  const { blogPosts, viewOptions, navigate } = usePortfolio();
+  const pageConfig = viewOptions.pages.blog;
   const [category, setCategory] = useState('All');
   const [tag, setTag] = useState('All');
   const [search, setSearch] = useState('');
@@ -25,15 +27,37 @@ export function BlogPage() {
     [blogPosts, category, tag, search]
   );
 
+  if (!pageConfig.enabled) {
+    return (
+      <main className="py-20">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 text-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10">
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            {pageConfig.title}
+          </h1>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+            This page is currently hidden in Global View &amp; Page Options.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="mt-6 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600"
+          >
+            Return to Home
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="py-14">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="max-w-3xl">
           <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Technical Knowledge Hub
+            {pageConfig.title}
           </h1>
           <p className="mt-3 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            Field notes on BGP troubleshooting, MikroTik RouterOS packet flow, GPON optical budgets, and NOC operations.
+            {pageConfig.subtitle}
           </p>
         </div>
 
@@ -98,7 +122,13 @@ export function BlogPage() {
             </p>
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div
+            className={`mt-8 grid gap-6 ${
+              pageConfig.layout === 'grid-2'
+                ? 'grid-cols-1 md:grid-cols-2'
+                : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+            }`}
+          >
             {filtered.map((post) => (
               <article
                 key={post.id}
@@ -118,7 +148,7 @@ export function BlogPage() {
                   )}
                   <div className="p-6">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      <span>{post.category}</span>
+                      <span><HighlightSampleText text={post.category} /></span>
                       <span className="mx-1.5" aria-hidden="true">·</span>
                       <span className="tabular-nums">{post.readingTimeMinutes} min read</span>
                       {post.featured && (
@@ -129,16 +159,22 @@ export function BlogPage() {
                           </span>
                         </>
                       )}
+                      {post.isSample && (
+                        <>
+                          <span className="mx-1.5" aria-hidden="true">·</span>
+                          <span><HighlightSampleText text="Sample Article" /></span>
+                        </>
+                      )}
                     </p>
                     <h2 className="mt-2 font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug">
-                      {post.title}
+                      <HighlightSampleText text={post.title} />
                     </h2>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {post.excerpt}
+                      <HighlightSampleText text={post.excerpt} />
                     </p>
                     {post.tags.length > 0 && (
                       <p className="mt-3 text-xs font-mono text-slate-500 dark:text-slate-400">
-                        {post.tags.join(' · ')}
+                        <HighlightSampleText text={post.tags.join(' · ')} />
                       </p>
                     )}
                   </div>

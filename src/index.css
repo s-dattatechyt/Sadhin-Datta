@@ -3,8 +3,10 @@
 
 @layer base {
   :root {
-    --accent-primary: #2563eb;
+    --accent-primary: #b06f42;
+    --accent-copper: #b06f42;
     --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-editorial: 'Playfair Display', Georgia, serif;
     --font-body: 'DM Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
@@ -16,6 +18,10 @@
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+  }
+
+  .font-editorial {
+    font-family: var(--font-editorial);
   }
 
   code, pre, .font-mono {

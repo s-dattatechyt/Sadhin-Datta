@@ -50,7 +50,19 @@ export interface SiteSettings {
   ogImageUrl: string;
   heroPrimaryCtaLabel: string;
   heroSecondaryCtaLabel: string;
+  heroShowPhoto?: boolean;
   sampleModeNotice: string;
+}
+
+export interface GalleryItem {
+  id: string;
+  title: string;
+  category: string;
+  caption?: string;
+  imageUrl: string;
+  isPublished: boolean;
+  isSample?: boolean;
+  order: number;
 }
 
 export interface PortfolioSection {
@@ -246,3 +258,50 @@ export interface AdminAccessItem {
   addedBy: string;
   createdAt?: string;
 }
+
+export interface PageViewConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  layout: string;
+}
+
+export interface GlobalViewOptions {
+  nav: {
+    showAbout: boolean;
+    showStudies: boolean;
+    showCaseStudies: boolean;
+    showKnowledgeHub: boolean;
+    showArticles: boolean;
+    showGallery: boolean;
+    showResume: boolean;
+    showContact: boolean;
+    showCvButton: boolean;
+  };
+  hero: {
+    showSecondaryCta: boolean;
+    showContactCta: boolean;
+    showResumeLink: boolean;
+    showSocialLinks: boolean;
+    showThemeToggle: boolean;
+    showFocusStrip: boolean;
+  };
+  footer: {
+    showNavLinks: boolean;
+    showSocialLinks: boolean;
+    showSitemap: boolean;
+    showAdminLink: boolean;
+    showThemeToggle: boolean;
+  };
+  pages: {
+    projects: PageViewConfig;
+    blog: PageViewConfig;
+    gallery: PageViewConfig;
+    resume: PageViewConfig & {
+      showPrintButton: boolean;
+      showDownloadButton: boolean;
+    };
+    contact: PageViewConfig;
+  };
+}
+

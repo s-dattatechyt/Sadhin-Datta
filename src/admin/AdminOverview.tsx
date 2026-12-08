@@ -11,6 +11,7 @@ import {
 import type { AnalyticsEvent, AuditLog, ContactSubmission } from '../types/portfolio';
 import { aggregateAnalytics } from '../utils/portfolioLogic';
 import { usePortfolio } from '../context/PortfolioContext';
+import { HighlightSampleText } from '../components/HighlightSampleText';
 
 interface AdminOverviewProps {
   events: AnalyticsEvent[];
@@ -53,11 +54,17 @@ export function AdminOverview({
           disabled={seeding}
           className="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 disabled:opacity-60"
         >
-          {seeding
-            ? 'Initializing Database...'
-            : isUsingSeedData
-              ? 'Initialize Sample Content in Database'
-              : 'Reset Sample Content in Database'}
+          {seeding ? (
+            'Initializing Database...'
+          ) : (
+            <HighlightSampleText
+              text={
+                isUsingSeedData
+                  ? 'Initialize Sample Content in Database'
+                  : 'Reset Sample Content in Database'
+              }
+            />
+          )}
         </button>
       </div>
 
@@ -143,7 +150,9 @@ export function AdminOverview({
           </h3>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             {[
+              ['view_options', 'Global View & Pages'],
               ['settings', 'Edit Profile & SEO'],
+              ['sections', 'Homepage Layout'],
               ['projects', 'Manage Projects'],
               ['experience', 'Edit Experience'],
               ['blog', 'Write Article'],

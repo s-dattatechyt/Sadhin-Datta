@@ -1,17 +1,22 @@
 import React, { useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
+import { HighlightSampleText } from '../components/HighlightSampleText';
+import { formatExperiencePeriod, formatSkillSummaryLine } from '../utils/portfolioLogic';
 
 export function ResumePage() {
   const {
     settings,
+    viewOptions,
     skills,
     experiences,
     projects,
     certifications,
     education,
     downloadDefaultCv,
+    navigate,
   } = usePortfolio();
+  const pageConfig = viewOptions.pages.resume;
   const [downloading, setDownloading] = useState(false);
 
   const handleDownload = async () => {
@@ -23,36 +28,62 @@ export function ResumePage() {
     }
   };
 
+  if (!pageConfig.enabled) {
+    return (
+      <main className="py-20">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 text-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10">
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            {pageConfig.title}
+          </h1>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+            This page is currently hidden in Global View &amp; Page Options.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="mt-6 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600"
+          >
+            Return to Home
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="py-12">
       <div className="max-w-4xl mx-auto px-4 sm:px-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800 no-print">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-              Curriculum Vitae
+              {pageConfig.title}
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Recruiter-ready view synchronized with Admin CMS data
+              {pageConfig.subtitle}
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <Printer className="w-4 h-4" aria-hidden="true" />
-              <span>Print View</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={downloading}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              <Download className="w-4 h-4" aria-hidden="true" />
-              <span>{downloading ? 'Downloading...' : 'Download PDF CV'}</span>
-            </button>
+            {pageConfig.showPrintButton && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <Printer className="w-4 h-4" aria-hidden="true" />
+                <span>Print View</span>
+              </button>
+            )}
+            {pageConfig.showDownloadButton && (
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={downloading}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>{downloading ? 'Downloading...' : 'Download PDF CV'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -79,7 +110,7 @@ export function ResumePage() {
               Professional Summary
             </h3>
             <p className="mt-2.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-              {settings.aboutBio}
+              <HighlightSampleText text={settings.aboutBio} />
             </p>
           </section>
 
@@ -88,14 +119,19 @@ export function ResumePage() {
               Technical Skills
             </h3>
             <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              {skills.map((s) => (
-                <div key={s.id}>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {s.category}:
-                  </span>{' '}
-                  <span className="text-slate-600 dark:text-slate-300">{s.name}</span>
-                </div>
-              ))}
+              {skills.map((s) => {
+                const formatted = formatSkillSummaryLine(s);
+                return (
+                  <div key={s.id}>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      <HighlightSampleText text={formatted.label} />:
+                    </span>{' '}
+                    <span className="text-slate-600 dark:text-slate-300">
+                      <HighlightSampleText text={formatted.detail} />
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
@@ -109,15 +145,15 @@ export function ResumePage() {
                   <div key={exp.id}>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {exp.role} — {exp.company}
+                        <HighlightSampleText text={`${exp.role} — ${exp.company}`} />
                       </h4>
                       <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                        {exp.startDate} to {exp.isCurrent ? 'Present' : exp.endDate || 'Past'}
+                        {formatExperiencePeriod(exp)}
                       </span>
                     </div>
                     <ul className="mt-1.5 space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-5">
                       {exp.responsibilities.map((r, idx) => (
-                        <li key={idx}>{r}</li>
+                        <li key={idx}><HighlightSampleText text={r} /></li>
                       ))}
                     </ul>
                   </div>
@@ -136,8 +172,8 @@ export function ResumePage() {
                 .slice(0, 4)
                 .map((p) => (
                   <li key={p.id} className="text-slate-700 dark:text-slate-200">
-                    <span className="font-semibold">{p.title}</span> —{' '}
-                    <span className="text-slate-600 dark:text-slate-300">{p.overview}</span>
+                    <span className="font-semibold"><HighlightSampleText text={p.title} /></span> —{' '}
+                    <span className="text-slate-600 dark:text-slate-300"><HighlightSampleText text={p.overview} /></span>
                   </li>
                 ))}
             </ul>
@@ -152,9 +188,9 @@ export function ResumePage() {
                 {certifications.map((c) => (
                   <li key={c.id}>
                     <span className="font-semibold text-slate-900 dark:text-slate-100">
-                      {c.name}
+                      <HighlightSampleText text={c.name} />
                     </span>{' '}
-                    ({c.issuer})
+                    (<HighlightSampleText text={c.issuer} />)
                   </li>
                 ))}
               </ul>
@@ -168,10 +204,10 @@ export function ResumePage() {
                   {education.map((e) => (
                     <li key={e.id}>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {e.degree}
+                        <HighlightSampleText text={e.degree} />
                       </span>
                       <br />
-                      {e.institution} ({e.period})
+                      <HighlightSampleText text={`${e.institution} (${e.period})`} />
                     </li>
                   ))}
                 </ul>
