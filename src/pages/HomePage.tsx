@@ -6,6 +6,7 @@ import {
   AchievementsSection,
   CertificationsSection,
   ContactSection,
+  CoursesSection,
   EducationSection,
   ExperienceSection,
   HeroSection,
@@ -36,6 +37,8 @@ export function HomePage() {
             return <ExperienceSection key={sec.id} section={sec} />;
           case 'certifications':
             return <CertificationsSection key={sec.id} section={sec} />;
+          case 'courses':
+            return <CoursesSection key={sec.id} section={sec} />;
           case 'education':
             return <EducationSection key={sec.id} section={sec} />;
           case 'achievements':

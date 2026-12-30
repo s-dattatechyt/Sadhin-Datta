@@ -17,6 +17,7 @@ import {
   SEED_ACHIEVEMENTS,
   SEED_BLOG_POSTS,
   SEED_CERTIFICATIONS,
+  SEED_COURSES,
   SEED_CV_VERSIONS,
   SEED_EDUCATION,
   SEED_EXPERIENCES,
@@ -26,6 +27,15 @@ import {
   SEED_SITE_SETTINGS,
   SEED_SKILLS,
 } from '../data/seedPortfolio';
+import {
+  LEGACY_SAMPLE_ACHIEVEMENT_IDS,
+  LEGACY_SAMPLE_BLOG_IDS,
+  LEGACY_SAMPLE_GALLERY_IDS,
+  LEGACY_SAMPLE_PROJECT_IDS,
+  LEGACY_SEED_CERT_IDS,
+  LEGACY_SEED_SKILL_IDS,
+  PREVIOUS_DEFAULT_SKILL_IDS,
+} from '../utils/portfolioLogic';
 
 export async function logAdminAction(action: string, resource: string, details: string) {
   const actorEmail = auth.currentUser?.email || 'admin';
@@ -51,6 +61,7 @@ const CORE_PORTFOLIO_COLLECTIONS = new Set([
   'experiences',
   'projects',
   'certifications',
+  'courses',
   'education',
   'achievements',
   'blog_posts',
@@ -81,6 +92,9 @@ async function ensurePortfolioInitializedInFirestore() {
   }
   for (const cert of SEED_CERTIFICATIONS) {
     batch.set(doc(db, 'certifications', cert.id), { ...cert, createdAt: now, updatedAt: now });
+  }
+  for (const course of SEED_COURSES) {
+    batch.set(doc(db, 'courses', course.id), { ...course, createdAt: now, updatedAt: now });
   }
   for (const edu of SEED_EDUCATION) {
     batch.set(doc(db, 'education', edu.id), { ...edu, createdAt: now, updatedAt: now });
@@ -187,9 +201,34 @@ export async function listAdminCollection<T>(
   }
 }
 
-export async function seedSamplePortfolioToFirestore() {
+export async function seedDefaultPortfolioToFirestore() {
   const batch = writeBatch(db);
   const now = serverTimestamp();
+
+  // Remove any retired legacy default IDs before writing clean records
+  for (const oldId of LEGACY_SEED_SKILL_IDS) {
+    batch.delete(doc(db, 'skills', oldId));
+  }
+  for (const prevId of PREVIOUS_DEFAULT_SKILL_IDS) {
+    batch.delete(doc(db, 'skills', prevId));
+  }
+  for (const oldId of LEGACY_SEED_CERT_IDS) {
+    batch.delete(doc(db, 'certifications', oldId));
+  }
+  batch.delete(doc(db, 'certifications', 'cert_security_plus'));
+  batch.delete(doc(db, 'certifications', 'cert_rhcsa'));
+  for (const oldId of LEGACY_SAMPLE_PROJECT_IDS) {
+    batch.delete(doc(db, 'projects', oldId));
+  }
+  for (const oldId of LEGACY_SAMPLE_ACHIEVEMENT_IDS) {
+    batch.delete(doc(db, 'achievements', oldId));
+  }
+  for (const oldId of LEGACY_SAMPLE_BLOG_IDS) {
+    batch.delete(doc(db, 'blog_posts', oldId));
+  }
+  for (const oldId of LEGACY_SAMPLE_GALLERY_IDS) {
+    batch.delete(doc(db, 'gallery_items', oldId));
+  }
 
   batch.set(doc(db, 'site_settings', 'global'), {
     ...SEED_SITE_SETTINGS,
@@ -212,6 +251,9 @@ export async function seedSamplePortfolioToFirestore() {
   for (const cert of SEED_CERTIFICATIONS) {
     batch.set(doc(db, 'certifications', cert.id), { ...cert, createdAt: now, updatedAt: now });
   }
+  for (const course of SEED_COURSES) {
+    batch.set(doc(db, 'courses', course.id), { ...course, createdAt: now, updatedAt: now });
+  }
   for (const edu of SEED_EDUCATION) {
     batch.set(doc(db, 'education', edu.id), { ...edu, createdAt: now, updatedAt: now });
   }
@@ -230,7 +272,7 @@ export async function seedSamplePortfolioToFirestore() {
 
   try {
     await batch.commit();
-    await logAdminAction('SEED', 'portfolio', 'Initialized editable sample portfolio records into Firestore');
+    await logAdminAction('SEED', 'portfolio', 'Initialized default portfolio records into Firestore');
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'batch_seed');
   }

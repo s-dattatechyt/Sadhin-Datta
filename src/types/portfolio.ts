@@ -7,6 +7,7 @@ export type SectionKey =
   | 'experience'
   | 'projects'
   | 'certifications'
+  | 'courses'
   | 'education'
   | 'achievements'
   | 'blog'
@@ -149,6 +150,18 @@ export interface CertificationItem {
   isSample?: boolean;
 }
 
+export interface CourseItem {
+  id: string;
+  title: string;
+  provider: string;
+  period: string;
+  credentialId?: string;
+  description: string;
+  verificationUrl?: string;
+  order: number;
+  isSample?: boolean;
+}
+
 export interface EducationItem {
   id: string;
   institution: string;
@@ -273,6 +286,7 @@ export interface GlobalViewOptions {
     showCaseStudies: boolean;
     showKnowledgeHub: boolean;
     showArticles: boolean;
+    showLabs: boolean;
     showGallery: boolean;
     showResume: boolean;
     showContact: boolean;
@@ -285,6 +299,7 @@ export interface GlobalViewOptions {
     showSocialLinks: boolean;
     showThemeToggle: boolean;
     showFocusStrip: boolean;
+    showConnectBar: boolean;
   };
   footer: {
     showNavLinks: boolean;
@@ -296,12 +311,16 @@ export interface GlobalViewOptions {
   pages: {
     projects: PageViewConfig;
     blog: PageViewConfig;
+    labs: PageViewConfig;
     gallery: PageViewConfig;
     resume: PageViewConfig & {
       showPrintButton: boolean;
       showDownloadButton: boolean;
     };
-    contact: PageViewConfig;
+    contact: PageViewConfig & {
+      showDetails: boolean;
+      showForm: boolean;
+    };
   };
 }
 

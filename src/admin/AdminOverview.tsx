@@ -11,7 +11,6 @@ import {
 import type { AnalyticsEvent, AuditLog, ContactSubmission } from '../types/portfolio';
 import { aggregateAnalytics } from '../utils/portfolioLogic';
 import { usePortfolio } from '../context/PortfolioContext';
-import { HighlightSampleText } from '../components/HighlightSampleText';
 
 interface AdminOverviewProps {
   events: AnalyticsEvent[];
@@ -30,56 +29,95 @@ export function AdminOverview({
   seeding,
   onJumpTab,
 }: AdminOverviewProps) {
-  const { projects, blogPosts, isUsingSeedData } = usePortfolio();
+  const {
+    projects,
+    blogPosts,
+    skills,
+    certifications,
+    courses,
+    galleryItems,
+    isUsingSeedData,
+  } = usePortfolio();
+  const [seedNotice, setSeedNotice] = React.useState('');
+  const [seedError, setSeedError] = React.useState('');
+
   const summary = useMemo(
     () => aggregateAnalytics(events, submissions),
     [events, submissions]
   );
 
+  const handleSeedClick = async () => {
+    setSeedNotice('');
+    setSeedError('');
+    try {
+      await onSeedDatabase();
+      setSeedNotice('Default original portfolio records synchronized cleanly to Firestore.');
+    } catch (err) {
+      setSeedError(err instanceof Error ? err.message : 'Failed to synchronize database records.');
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-            Dashboard Overview
-          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+              Dashboard Overview
+            </h2>
+            <span
+              className={`text-[11px] font-mono px-2 py-0.5 rounded border ${
+                isUsingSeedData
+                  ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
+                  : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
+              }`}
+            >
+              {isUsingSeedData ? 'Source: Default Fallback' : 'Source: Live Firestore'}
+            </span>
+          </div>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Live portfolio traffic, CV downloads, recruiter messages, and recent CMS activity.
+            Live portfolio traffic, CV downloads, recruiter messages, and CMS section status.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={onSeedDatabase}
+          onClick={handleSeedClick}
           disabled={seeding}
           className="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 disabled:opacity-60"
         >
           {seeding ? (
-            'Initializing Database...'
+            'Syncing Database...'
           ) : (
-            <HighlightSampleText
-              text={
-                isUsingSeedData
-                  ? 'Initialize Sample Content in Database'
-                  : 'Reset Sample Content in Database'
-              }
-            />
+            <span>
+              {isUsingSeedData
+                ? 'Initialize Portfolio Content in Database'
+                : 'Reset Default Content in Database'}
+            </span>
           )}
         </button>
       </div>
 
+      {seedNotice && (
+        <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
+          {seedNotice}
+        </div>
+      )}
+      {seedError && (
+        <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-800 dark:text-red-200">
+          {seedError}
+        </div>
+      )}
+
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pageviews</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pageviews &amp; CV</p>
           <p className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-            {summary.totalPageviews}
+            {summary.totalPageviews} / <span className="text-blue-600 dark:text-blue-400">{summary.cvDownloads}</span>
           </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">CV Downloads</p>
-          <p className="mt-2 font-display text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-            {summary.cvDownloads}
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            Views / CV Downloads
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
@@ -87,16 +125,28 @@ export function AdminOverview({
           <p className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
             {summary.unreadSubmissions}
           </p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            Recruiter Inbox
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Skills &amp; Credentials</p>
+          <p className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+            {skills.length} / {certifications.length + courses.length}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            Skills / Certs &amp; Courses
+          </p>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Published Works
           </p>
           <p className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-            {projects.filter((p) => p.isPublished).length} / {blogPosts.filter((b) => b.isPublished).length}
+            {projects.filter((p) => p.isPublished).length} / {blogPosts.filter((b) => b.isPublished).length} / {galleryItems.filter((g) => g.isPublished).length}
           </p>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Projects / Articles
+            Projects / Articles / Photos
           </p>
         </div>
       </div>
@@ -153,11 +203,15 @@ export function AdminOverview({
               ['view_options', 'Global View & Pages'],
               ['settings', 'Edit Profile & SEO'],
               ['sections', 'Homepage Layout'],
+              ['skills', 'Capabilities & Skills'],
+              ['certifications', 'Certifications'],
+              ['courses', 'Professional Courses'],
               ['projects', 'Manage Projects'],
               ['experience', 'Edit Experience'],
-              ['blog', 'Write Article'],
-              ['cv', 'Upload PDF CV'],
-              ['inbox', 'View Messages'],
+              ['blog', 'Knowledge Hub'],
+              ['labs', 'Networking LABs'],
+              ['cv', 'Resume / CV PDF'],
+              ['inbox', 'Contact Inbox'],
             ].map(([tab, label]) => (
               <button
                 key={tab}

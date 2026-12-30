@@ -1,8 +1,10 @@
 import type {
+  AchievementItem,
   AnalyticsEvent,
   BlogPost,
   CertificationItem,
   ContactSubmission,
+  CvVersion,
   GalleryItem,
   GlobalViewOptions,
   PortfolioSection,
@@ -85,6 +87,8 @@ export function sortSections(sections: PortfolioSection[]): PortfolioSection[] {
     if (a.order !== b.order) return a.order - b.order;
     if (a.id === 'sec_skills' && b.id === 'sec_my_skills') return -1;
     if (a.id === 'sec_my_skills' && b.id === 'sec_skills') return 1;
+    if (a.id === 'sec_certifications' && b.id === 'sec_courses') return -1;
+    if (a.id === 'sec_courses' && b.id === 'sec_certifications') return 1;
     return a.id.localeCompare(b.id);
   });
 }
@@ -125,19 +129,95 @@ export const LEGACY_AVAILABILITY = 'Available for On-Site Roles in Dhaka, Bangla
 export const DEFAULT_AVAILABILITY = 'Available for On-Site Roles in Dhaka, Bangladesh and Remote Sites';
 export const LEGACY_PROFILE_IMAGE_URL = '/assets/aistudio/Formal_Passport_Portrait_c5a35d22.png';
 export const DEFAULT_PROFILE_IMAGE_URL = '/assets/aistudio/midnight_editorial_portrait.jpg';
+export const LEGACY_FOOTER_TEXT = 'Sadhin Datta — Network Engineer & ISP Infrastructure Portfolio.';
+export const DEFAULT_FOOTER_TEXT = 'Sadhin Datta — Network Engineer ISP Infrastructure';
+export const DEFAULT_ABOUT_BIO =
+  'Support Engineer at One Sky Communications Limited in Dhaka, Bangladesh, specializing in ISP network operations, routing and switching, and MikroTik RouterOS administration. Certified in MTCNA, MTCRE, MTCIPv6E, TP-Link Omada OCNA, and VIGI VCSA with APNIC training in IPv4/IPv6 Internet resource management, hands-on VLAN segmentation, PPPoE subscriber support, DHCP/DNS diagnostics, and GPON OLT optical power verification.';
+export const DEFAULT_HEADLINE =
+  'Network Engineer | ISP Infrastructure | Routing & Switching | MikroTik RouterOS';
+export const DEFAULT_HERO_INTRO =
+  'Building dependable LAN/WAN switching, IPv4/IPv6 subnetting, MikroTik RouterOS access gateways, and GPON fiber troubleshooting workflows with disciplined NOC monitoring.';
+export const DEFAULT_ABOUT_ROLE = 'Support Engineer (NOC) & Network Infrastructure Engineer';
+export const DEFAULT_ABOUT_JOURNEY =
+  'Progressed from ISP internship and broadband customer support into Network Operation Center (NOC) infrastructure monitoring, isolating fiber attenuation, PPPoE drops, VLAN misconfigurations, and static/OSPF routing faults at One Sky Communications Limited.';
+export const DEFAULT_ABOUT_INTERESTS =
+  'IPv4/IPv6 subnetting and SLAAC/DHCPv6 transition, IEEE 802.1Q VLAN segmentation, MikroTik RouterOS queues and firewall hardening, GPON optical link budgets, and APNIC IRR/RPKI fundamentals.';
+export const DEFAULT_ABOUT_PHILOSOPHY =
+  'Clean documentation, clear subnetting, and reproducible verification steps prevent downtime. Every VLAN, gateway IP, and firewall rule should be straightforward for the next on-call engineer to audit.';
+export const DEFAULT_ABOUT_GOALS =
+  'Growing in hands-on Network Engineering and ISP Infrastructure roles in Dhaka, Bangladesh and remote operations teams focused on reliable access, switching, and routing.';
+
+const PREVIOUS_SEED_PROFILE_REPLACEMENTS: Array<[keyof SiteSettings, string, string]> = [
+  [
+    'headline',
+    'Network Engineer | ISP Infrastructure | Routing & Switching | Network Security',
+    DEFAULT_HEADLINE,
+  ],
+  [
+    'intro',
+    'Designing resilient carrier-grade routing, GPON access infrastructure, and observable Linux/MikroTik core networks with zero-downtime change discipline.',
+    DEFAULT_HERO_INTRO,
+  ],
+  [
+    'aboutRole',
+    'Network & ISP Infrastructure Engineer',
+    DEFAULT_ABOUT_ROLE,
+  ],
+  [
+    'aboutJourney',
+    'Started in Tier-2 NOC diagnostics isolating fiber attenuation and PPPoE session drops before progressing into BGP multi-homing design, OSPF area segmentation, and automated configuration auditing.',
+    DEFAULT_ABOUT_JOURNEY,
+  ],
+  [
+    'aboutInterests',
+    'BGP route security (RPKI/ROA), EVPN/VXLAN fabric automation, FTTH optical power budgeting, and open-source Prometheus/LibreNMS observability.',
+    DEFAULT_ABOUT_INTERESTS,
+  ],
+  [
+    'aboutPhilosophy',
+    'Predictable topologies beat clever workarounds. Every interface, ASN policy, and firewall rule should be documented, verifiable, and safe for the on-call engineer at 03:00.',
+    DEFAULT_ABOUT_PHILOSOPHY,
+  ],
+  [
+    'aboutGoals',
+    'Seeking physical/on-site Network Engineer and ISP Infrastructure roles in Dhaka, Bangladesh, as well as remote carrier infrastructure opportunities.',
+    DEFAULT_ABOUT_GOALS,
+  ],
+];
+
+export const UPLOADED_CV_URL = '/assets/aistudio/Sadhin_Datta_FlowCV_Resume_2026-12-09__1__b712fb40.pdf';
+export const UPLOADED_CV_FILE_NAME = 'Sadhin_Datta_Resume.pdf';
+export const UPLOADED_CV_LABEL = 'Sadhin Datta — Network Engineer CV (PDF)';
+export const UPLOADED_CV_SIZE_BYTES = 654583;
 export const SETTINGS_MIGRATION_CUTOFF_MS = Date.parse('2026-12-07T16:55:00Z');
 export const EDITORIAL_MIGRATION_CUTOFF_MS = Date.parse('2026-12-08T15:00:00Z');
+export const FOOTER_MIGRATION_CUTOFF_MS = Date.parse('2026-12-09T12:00:00Z');
 
 export function upgradeLegacySiteSettings(
   settings: SiteSettings,
   updatedAtMs?: number | null
 ): { settings: SiteSettings; migrated: boolean } {
-  if (updatedAtMs == null) {
-    return { settings, migrated: false };
-  }
-
   let migrated = false;
   const next = { ...settings };
+
+  if (
+    typeof next.aboutBio === 'string' &&
+    /editable\s+sample\s+Network\s+Engineer\s+biography/i.test(next.aboutBio)
+  ) {
+    next.aboutBio = DEFAULT_ABOUT_BIO;
+    migrated = true;
+  }
+
+  for (const [field, legacyVal, nextVal] of PREVIOUS_SEED_PROFILE_REPLACEMENTS) {
+    if (next[field] === legacyVal) {
+      (next as Record<string, unknown>)[field] = nextVal;
+      migrated = true;
+    }
+  }
+
+  if (updatedAtMs == null) {
+    return { settings: next, migrated };
+  }
 
   if (updatedAtMs < SETTINGS_MIGRATION_CUTOFF_MS) {
     if (next.contactEmail === LEGACY_CONTACT_EMAIL) {
@@ -157,6 +237,13 @@ export function upgradeLegacySiteSettings(
     }
     if (!next.heroShowPhoto) {
       next.heroShowPhoto = true;
+      migrated = true;
+    }
+  }
+
+  if (updatedAtMs < FOOTER_MIGRATION_CUTOFF_MS) {
+    if (next.footerText === LEGACY_FOOTER_TEXT) {
+      next.footerText = DEFAULT_FOOTER_TEXT;
       migrated = true;
     }
   }
@@ -434,7 +521,33 @@ export function formatExperiencePeriod(exp: {
 
 export type SkillBarColor = 'blue' | 'yellow' | 'green' | 'red' | 'purple' | 'indigo';
 
+export const PROJECT_CATEGORY_OPTIONS = [
+  'ISP Infrastructure',
+  'VLAN & Switching',
+  'Routing & Failover',
+  'MikroTik Configuration',
+  'OLT / ONU Management',
+  'Network Monitoring',
+  'Troubleshooting',
+  'Home Lab & Virtualization',
+] as const;
+
+export const BLOG_CATEGORY_OPTIONS = [
+  'Foundations & IP',
+  'Switching & VLANs',
+  'MikroTik RouterOS',
+  'NOC Operations',
+  'Routing & Failover',
+  'OLT / ONU Management',
+] as const;
+
 const VALID_BAR_COLORS = new Set<SkillBarColor>(['blue', 'yellow', 'green', 'red', 'purple', 'indigo']);
+
+export function formatSkillProgressValue(percentage: number, color: SkillBarColor = 'blue'): string {
+  const safePct = Number.isFinite(percentage) ? Math.max(0, Math.min(100, Math.round(percentage))) : 75;
+  const safeColor: SkillBarColor = VALID_BAR_COLORS.has(color) ? color : 'blue';
+  return `${safePct}% | ${safeColor}`;
+}
 
 export function parseSkillProgress(skill: Pick<SkillItem, 'category' | 'tools' | 'description'>): {
   percentage: number;
@@ -530,30 +643,158 @@ export const LEGACY_SEED_CERT_IDS = new Set([
   'train_sample_2',
 ]);
 
+export const LEGACY_HYBRID_SEED_CERT_IDS = new Set([
+  'cert_mtcipv6e',
+  'cert_mtcna',
+  'cert_mtcre',
+  'cert_security_plus',
+  'cert_rhcsa',
+]);
+
+export const PREVIOUS_DEFAULT_SKILL_IDS = new Set([
+  'sk_cap_networking',
+  'sk_cap_cybersecurity',
+  'sk_cap_sysadmin',
+  'sk_bar_routing',
+  'sk_bar_switching',
+  'sk_bar_firewalling',
+  'sk_bar_web_proxy',
+  'sk_bar_mail_security',
+  'sk_bar_email_encryption',
+  'sk_bar_windows_server',
+  'sk_bar_linux_server',
+  'sk_bar_load_balancer',
+  'sk_bar_virtualization',
+]);
+
+export const LEGACY_SAMPLE_PROJECT_IDS = new Set([
+  'proj_bgp_edge',
+  'proj_gpon_olt',
+  'proj_mikrotik_bras',
+  'proj_monitoring_stack',
+]);
+
+export const LEGACY_SAMPLE_ACHIEVEMENT_IDS = new Set([
+  'ach_sample_1',
+  'ach_sample_2',
+]);
+
+export const LEGACY_SAMPLE_BLOG_IDS = new Set([
+  'post_bgp_flaps',
+  'post_mikrotik_fasttrack',
+  'post_gpon_optical',
+]);
+
+export const LEGACY_SAMPLE_GALLERY_IDS = new Set([
+  'gal_core_rack',
+  'gal_olt_ftth',
+  'gal_noc_workbench',
+]);
+
 export function isLegacySeedSkills(skills: Pick<SkillItem, 'id'>[]): boolean {
-  return skills.length > 0 && skills.every((s) => LEGACY_SEED_SKILL_IDS.has(s.id));
+  if (skills.length === 0) return false;
+  if (skills.every((s) => LEGACY_SEED_SKILL_IDS.has(s.id))) return true;
+  const hasPreviousDefault = skills.some(
+    (s) => s.id === 'sk_cap_cybersecurity' || s.id === 'sk_bar_firewalling'
+  );
+  return hasPreviousDefault && skills.every((s) => PREVIOUS_DEFAULT_SKILL_IDS.has(s.id));
 }
 
 export function isLegacySeedCertifications(certs: Pick<CertificationItem, 'id'>[]): boolean {
-  return certs.length > 0 && certs.every((c) => LEGACY_SEED_CERT_IDS.has(c.id));
+  if (certs.length === 0) return false;
+  if (certs.every((c) => LEGACY_SEED_CERT_IDS.has(c.id))) return true;
+  const hasRemovedSamplePair = certs.some(
+    (c) => c.id === 'cert_security_plus' || c.id === 'cert_rhcsa'
+  );
+  return hasRemovedSamplePair && certs.every((c) => LEGACY_HYBRID_SEED_CERT_IDS.has(c.id));
+}
+
+export function isLegacySeedProjects(projects: Pick<ProjectItem, 'id' | 'isSample'>[]): boolean {
+  return (
+    projects.length > 0 &&
+    projects.every((p) => LEGACY_SAMPLE_PROJECT_IDS.has(p.id) && p.isSample === true)
+  );
+}
+
+export function isLegacySeedAchievements(
+  achievements: Pick<AchievementItem, 'id' | 'isSample'>[]
+): boolean {
+  return (
+    achievements.length > 0 &&
+    achievements.every((a) => LEGACY_SAMPLE_ACHIEVEMENT_IDS.has(a.id) && a.isSample === true)
+  );
+}
+
+export function isLegacySeedBlogPosts(posts: Pick<BlogPost, 'id' | 'isSample'>[]): boolean {
+  return (
+    posts.length > 0 &&
+    posts.every((p) => LEGACY_SAMPLE_BLOG_IDS.has(p.id) && p.isSample === true)
+  );
+}
+
+export function isLegacySeedGallery(items: Pick<GalleryItem, 'id' | 'isSample'>[]): boolean {
+  return (
+    items.length > 0 &&
+    items.every((g) => LEGACY_SAMPLE_GALLERY_IDS.has(g.id) && g.isSample === true)
+  );
+}
+
+export function upgradeLegacyCvVersions(cvs: CvVersion[]): {
+  cvVersions: CvVersion[];
+  upgradedCv: CvVersion | null;
+} {
+  let upgradedCv: CvVersion | null = null;
+  const cvVersions = cvs.map((cv) => {
+    if (cv.id === 'cv_default_template' && cv.fileUrl === '/api/cv/generate-pdf') {
+      upgradedCv = {
+        ...cv,
+        label: UPLOADED_CV_LABEL,
+        fileName: UPLOADED_CV_FILE_NAME,
+        fileUrl: UPLOADED_CV_URL,
+        fileSizeBytes: UPLOADED_CV_SIZE_BYTES,
+      };
+      return upgradedCv;
+    }
+    return cv;
+  });
+  return { cvVersions, upgradedCv };
 }
 
 export const DEFAULT_MY_SKILLS_SECTION: PortfolioSection = {
   id: 'sec_my_skills',
   key: 'skills',
   title: 'My Skills',
-  subtitle: 'Here are my main technical skills and how much progress I have made in them.',
+  subtitle: 'Core basic-to-medium networking skills and hands-on operational proficiency.',
   enabled: true,
   order: 4,
   layout: 'cards',
 };
 
+export const DEFAULT_COURSES_SECTION: PortfolioSection = {
+  id: 'sec_courses',
+  key: 'courses',
+  title: 'Professional Courses',
+  subtitle: 'Structured vendor training, routing labs, and leadership programs',
+  enabled: true,
+  order: 8,
+  layout: 'grid',
+};
+
+export const DEFAULT_CONTACT_SECTION_TITLE = 'Get in touch';
+export const DEFAULT_CONTACT_SECTION_SUBTITLE =
+  'Looking for a secure network architecture or need IT consultation?';
+export const LEGACY_CONTACT_SECTION_SUBTITLE =
+  'Direct recruiter and hiring manager inquiry channel';
+
 export function upgradeLegacySections(sections: PortfolioSection[]): {
   sections: PortfolioSection[];
   upgradedCertSection: PortfolioSection | null;
+  upgradedContactSection: PortfolioSection | null;
   addedMySkillsSection: PortfolioSection | null;
+  addedCoursesSection: PortfolioSection | null;
 } {
   let upgradedCertSection: PortfolioSection | null = null;
+  let upgradedContactSection: PortfolioSection | null = null;
   const next = sections.map((sec) => {
     if (
       sec.key === 'certifications' &&
@@ -568,6 +809,27 @@ export function upgradeLegacySections(sections: PortfolioSection[]): {
             : sec.subtitle,
       };
       return upgradedCertSection;
+    }
+    if (
+      sec.id === 'sec_contact' &&
+      (sec.title === 'Contact' ||
+        sec.title === 'Contact & Hiring Inquiries' ||
+        sec.subtitle === LEGACY_CONTACT_SECTION_SUBTITLE)
+    ) {
+      const nextTitle =
+        sec.title === 'Contact' || sec.title === 'Contact & Hiring Inquiries'
+          ? DEFAULT_CONTACT_SECTION_TITLE
+          : sec.title;
+      const nextSubtitle =
+        sec.subtitle === LEGACY_CONTACT_SECTION_SUBTITLE || !sec.subtitle.trim()
+          ? DEFAULT_CONTACT_SECTION_SUBTITLE
+          : sec.subtitle;
+      upgradedContactSection = {
+        ...sec,
+        title: nextTitle,
+        subtitle: nextSubtitle,
+      };
+      return upgradedContactSection;
     }
     return sec;
   });
@@ -584,7 +846,24 @@ export function upgradeLegacySections(sections: PortfolioSection[]): {
     next.push(addedMySkillsSection);
   }
 
-  return { sections: sortSections(next), upgradedCertSection, addedMySkillsSection };
+  let addedCoursesSection: PortfolioSection | null = null;
+  const hasCoursesSection = next.some((sec) => sec.id === 'sec_courses');
+  const certSection = next.find((sec) => sec.key === 'certifications');
+  if (!hasCoursesSection && next.some(isHomepageSection)) {
+    addedCoursesSection = {
+      ...DEFAULT_COURSES_SECTION,
+      order: certSection ? certSection.order : DEFAULT_COURSES_SECTION.order,
+    };
+    next.push(addedCoursesSection);
+  }
+
+  return {
+    sections: sortSections(next),
+    upgradedCertSection,
+    upgradedContactSection,
+    addedMySkillsSection,
+    addedCoursesSection,
+  };
 }
 
 export const VIEW_DOC_IDS = {
@@ -593,6 +872,7 @@ export const VIEW_DOC_IDS = {
   footer: 'view_footer_controls',
   projects: 'view_page_projects',
   blog: 'view_page_blog',
+  labs: 'view_page_labs',
   gallery: 'view_page_gallery',
   resume: 'view_page_resume',
   contact: 'view_page_contact',
@@ -605,10 +885,11 @@ export const DEFAULT_GLOBAL_VIEW_OPTIONS: GlobalViewOptions = {
     showCaseStudies: true,
     showKnowledgeHub: true,
     showArticles: true,
+    showLabs: true,
     showGallery: true,
     showResume: true,
     showContact: true,
-    showCvButton: true,
+    showCvButton: false,
   },
   hero: {
     showSecondaryCta: true,
@@ -617,11 +898,12 @@ export const DEFAULT_GLOBAL_VIEW_OPTIONS: GlobalViewOptions = {
     showSocialLinks: true,
     showThemeToggle: true,
     showFocusStrip: true,
+    showConnectBar: true,
   },
   footer: {
     showNavLinks: true,
     showSocialLinks: true,
-    showSitemap: true,
+    showSitemap: false,
     showAdminLink: true,
     showThemeToggle: true,
   },
@@ -637,8 +919,15 @@ export const DEFAULT_GLOBAL_VIEW_OPTIONS: GlobalViewOptions = {
       enabled: true,
       title: 'Technical Knowledge Hub',
       subtitle:
-        'Field notes on BGP troubleshooting, MikroTik RouterOS packet flow, GPON optical budgets, and NOC operations.',
+        'Practical field guides on IPv4 subnetting, 802.1Q VLANs, PPPoE MTU/MSS tuning, GPON optical budgets, and NOC triage.',
       layout: 'grid-3',
+    },
+    labs: {
+      enabled: true,
+      title: 'Networking LABs',
+      subtitle:
+        'Basic to medium hands-on lab modules covering IPv4 subnetting, VLAN switching, static & OSPF routing, and MikroTik PPPoE/NAT gateways.',
+      layout: 'grid-2',
     },
     gallery: {
       enabled: true,
@@ -657,10 +946,11 @@ export const DEFAULT_GLOBAL_VIEW_OPTIONS: GlobalViewOptions = {
     },
     contact: {
       enabled: true,
-      title: 'Contact & Hiring Inquiries',
-      subtitle:
-        'Reach out regarding Network Engineer, ISP Infrastructure, NOC Escalation, or Network Security roles and technical consulting.',
-      layout: 'split',
+      title: DEFAULT_CONTACT_SECTION_TITLE,
+      subtitle: DEFAULT_CONTACT_SECTION_SUBTITLE,
+      layout: 'details=1;form=1',
+      showDetails: true,
+      showForm: true,
     },
   },
 };
@@ -705,10 +995,12 @@ export function extractGlobalViewOptions(sections: PortfolioSection[]): GlobalVi
 
   const projectsDoc = byId.get(VIEW_DOC_IDS.projects);
   const blogDoc = byId.get(VIEW_DOC_IDS.blog);
+  const labsDoc = byId.get(VIEW_DOC_IDS.labs);
   const galleryDoc = byId.get(VIEW_DOC_IDS.gallery);
   const resumeDoc = byId.get(VIEW_DOC_IDS.resume);
   const resumeFlags = parseFlagString(resumeDoc?.layout);
   const contactDoc = byId.get(VIEW_DOC_IDS.contact);
+  const contactFlags = parseFlagString(contactDoc?.layout);
 
   const def = DEFAULT_GLOBAL_VIEW_OPTIONS;
 
@@ -719,10 +1011,11 @@ export function extractGlobalViewOptions(sections: PortfolioSection[]): GlobalVi
       showCaseStudies: readBoolFlag(navFlags, 'caseStudies', def.nav.showCaseStudies),
       showKnowledgeHub: readBoolFlag(navFlags, 'knowledgeHub', def.nav.showKnowledgeHub),
       showArticles: readBoolFlag(navFlags, 'articles', def.nav.showArticles),
+      showLabs: readBoolFlag(navFlags, 'labs', def.nav.showLabs),
       showGallery: readBoolFlag(navFlags, 'gallery', def.nav.showGallery),
       showResume: readBoolFlag(navFlags, 'resume', def.nav.showResume),
       showContact: readBoolFlag(navFlags, 'contact', def.nav.showContact),
-      showCvButton: readBoolFlag(navFlags, 'cvBtn', def.nav.showCvButton),
+      showCvButton: 'cvBtnV2' in navFlags ? navFlags.cvBtnV2 : def.nav.showCvButton,
     },
     hero: {
       showSecondaryCta: readBoolFlag(heroFlags, 'secondaryCta', def.hero.showSecondaryCta),
@@ -731,6 +1024,7 @@ export function extractGlobalViewOptions(sections: PortfolioSection[]): GlobalVi
       showSocialLinks: readBoolFlag(heroFlags, 'socialLinks', def.hero.showSocialLinks),
       showThemeToggle: readBoolFlag(heroFlags, 'themeToggle', def.hero.showThemeToggle),
       showFocusStrip: readBoolFlag(heroFlags, 'focusStrip', def.hero.showFocusStrip),
+      showConnectBar: readBoolFlag(heroFlags, 'connectBar', def.hero.showConnectBar),
     },
     footer: {
       showNavLinks: readBoolFlag(footerFlags, 'navLinks', def.footer.showNavLinks),
@@ -752,6 +1046,16 @@ export function extractGlobalViewOptions(sections: PortfolioSection[]): GlobalVi
         subtitle: blogDoc?.subtitle ?? def.pages.blog.subtitle,
         layout: blogDoc?.layout || def.pages.blog.layout,
       },
+      labs: {
+        enabled: labsDoc ? Boolean(labsDoc.enabled) : def.pages.labs.enabled,
+        title: labsDoc?.title?.trim() || def.pages.labs.title,
+        subtitle:
+          labsDoc?.subtitle ===
+          'Beginner-friendly hands-on lab models covering IPv4 subnetting, VLAN switching, static routing, and MikroTik NAT & DHCP fundamentals.'
+            ? def.pages.labs.subtitle
+            : (labsDoc?.subtitle ?? def.pages.labs.subtitle),
+        layout: labsDoc?.layout || def.pages.labs.layout,
+      },
       gallery: {
         enabled: galleryDoc ? Boolean(galleryDoc.enabled) : def.pages.gallery.enabled,
         title: galleryDoc?.title?.trim() || def.pages.gallery.title,
@@ -768,9 +1072,25 @@ export function extractGlobalViewOptions(sections: PortfolioSection[]): GlobalVi
       },
       contact: {
         enabled: contactDoc ? Boolean(contactDoc.enabled) : def.pages.contact.enabled,
-        title: contactDoc?.title?.trim() || def.pages.contact.title,
-        subtitle: contactDoc?.subtitle ?? def.pages.contact.subtitle,
+        title:
+          !contactDoc?.title?.trim() ||
+          contactDoc.title.trim() === 'Contact' ||
+          contactDoc.title.trim() === 'Contact & Hiring Inquiries'
+            ? def.pages.contact.title
+            : contactDoc.title.trim(),
+        subtitle:
+          contactDoc?.subtitle === LEGACY_CONTACT_SECTION_SUBTITLE ||
+          contactDoc?.subtitle ===
+            'Reach out regarding Network Engineer, ISP Infrastructure, NOC Support, or Routing & Switching roles and technical consulting.' ||
+          contactDoc?.subtitle ===
+            'Reach out regarding Network Engineer, ISP Infrastructure, NOC Escalation, or Network Security roles and technical consulting.' ||
+          contactDoc?.subtitle ===
+            'Reach out regarding Network Engineer, ISP Infrastructure, or Network Security roles and technical consulting.'
+            ? def.pages.contact.subtitle
+            : (contactDoc?.subtitle ?? def.pages.contact.subtitle),
         layout: contactDoc?.layout || def.pages.contact.layout,
+        showDetails: readBoolFlag(contactFlags, 'details', def.pages.contact.showDetails),
+        showForm: readBoolFlag(contactFlags, 'form', def.pages.contact.showForm),
       },
     },
   };
@@ -788,10 +1108,12 @@ export function buildGlobalViewSectionDocs(options: GlobalViewOptions): Portfoli
         caseStudies: options.nav.showCaseStudies,
         knowledgeHub: options.nav.showKnowledgeHub,
         articles: options.nav.showArticles,
+        labs: options.nav.showLabs,
         gallery: options.nav.showGallery,
         resume: options.nav.showResume,
         contact: options.nav.showContact,
         cvBtn: options.nav.showCvButton,
+        cvBtnV2: options.nav.showCvButton,
       }).slice(0, 300),
       enabled: true,
       order: 0,
@@ -808,6 +1130,7 @@ export function buildGlobalViewSectionDocs(options: GlobalViewOptions): Portfoli
         socialLinks: options.hero.showSocialLinks,
         themeToggle: options.hero.showThemeToggle,
         focusStrip: options.hero.showFocusStrip,
+        connectBar: options.hero.showConnectBar,
       }).slice(0, 300),
       enabled: true,
       order: 0,
@@ -847,6 +1170,15 @@ export function buildGlobalViewSectionDocs(options: GlobalViewOptions): Portfoli
       layout: (options.pages.blog.layout || 'grid-3').slice(0, 40),
     },
     {
+      id: VIEW_DOC_IDS.labs,
+      key: 'projects',
+      title: (options.pages.labs.title.trim() || DEFAULT_GLOBAL_VIEW_OPTIONS.pages.labs.title).slice(0, 120),
+      subtitle: (options.pages.labs.subtitle || '').slice(0, 300),
+      enabled: Boolean(options.pages.labs.enabled),
+      order: 0,
+      layout: (options.pages.labs.layout || 'grid-2').slice(0, 40),
+    },
+    {
       id: VIEW_DOC_IDS.gallery,
       key: 'about',
       title: (options.pages.gallery.title.trim() || DEFAULT_GLOBAL_VIEW_OPTIONS.pages.gallery.title).slice(0, 120),
@@ -874,7 +1206,10 @@ export function buildGlobalViewSectionDocs(options: GlobalViewOptions): Portfoli
       subtitle: (options.pages.contact.subtitle || '').slice(0, 300),
       enabled: Boolean(options.pages.contact.enabled),
       order: 0,
-      layout: (options.pages.contact.layout || 'split').slice(0, 40),
+      layout: serializeFlagString({
+        details: options.pages.contact.showDetails,
+        form: options.pages.contact.showForm,
+      }).slice(0, 40),
     },
   ];
 }
@@ -883,4 +1218,108 @@ export function buildFontStack(fontName: string | undefined, fallback: string): 
   const cleaned = (fontName || '').replace(/['";<>]/g, '').trim();
   if (!cleaned) return fallback;
   return `'${cleaned}', ${fallback}`;
+}
+
+export interface SubnetLabResult {
+  valid: boolean;
+  error?: string;
+  cidr: number;
+  subnetMask: string;
+  wildcardMask: string;
+  networkAddress: string;
+  broadcastAddress: string;
+  firstUsableHost: string;
+  lastUsableHost: string;
+  totalAddresses: number;
+  usableHosts: number;
+}
+
+function intToIpv4(num: number): string {
+  return [
+    (num >>> 24) & 255,
+    (num >>> 16) & 255,
+    (num >>> 8) & 255,
+    num & 255,
+  ].join('.');
+}
+
+export function calculateSubnetLabInfo(ipInput: string, cidrInput: number): SubnetLabResult | null {
+  const parts = ipInput.trim().split('.');
+  if (parts.length !== 4 || parts.some((p) => !/^\d{1,3}$/.test(p))) {
+    return null;
+  }
+  const octets = parts.map((p) => Number(p));
+  if (octets.some((o) => o < 0 || o > 255)) {
+    return null;
+  }
+  if (!Number.isInteger(cidrInput) || cidrInput < 0 || cidrInput > 32) {
+    return null;
+  }
+
+  const ipInt =
+    (((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0);
+  const maskInt = cidrInput === 0 ? 0 : ((0xffffffff << (32 - cidrInput)) >>> 0);
+  const wildcardInt = (~maskInt) >>> 0;
+  const networkInt = (ipInt & maskInt) >>> 0;
+  const broadcastInt = (networkInt | wildcardInt) >>> 0;
+  const totalAddresses = Math.pow(2, 32 - cidrInput);
+
+  let usableHosts = 0;
+  let firstHostInt = networkInt;
+  let lastHostInt = broadcastInt;
+
+  if (cidrInput === 32) {
+    usableHosts = 1;
+    firstHostInt = networkInt;
+    lastHostInt = networkInt;
+  } else if (cidrInput === 31) {
+    usableHosts = 2;
+    firstHostInt = networkInt;
+    lastHostInt = broadcastInt;
+  } else {
+    usableHosts = Math.max(0, totalAddresses - 2);
+    firstHostInt = (networkInt + 1) >>> 0;
+    lastHostInt = (broadcastInt - 1) >>> 0;
+  }
+
+  return {
+    valid: true,
+    cidr: cidrInput,
+    subnetMask: intToIpv4(maskInt),
+    wildcardMask: intToIpv4(wildcardInt),
+    networkAddress: intToIpv4(networkInt),
+    broadcastAddress: intToIpv4(broadcastInt),
+    firstUsableHost: intToIpv4(firstHostInt),
+    lastUsableHost: intToIpv4(lastHostInt),
+    totalAddresses,
+    usableHosts,
+  };
+}
+
+export const DEFAULT_CERTIFICATION_LOGOS: Record<string, string> = {
+  MTCIPV6E: '/assets/aistudio/mtcipv6e-logo_dc894bc4.png',
+  MTCRE: '/assets/aistudio/mtcre-logo_3c126139.png',
+  MTCNA: '/assets/aistudio/mtcna-logo_7e8d5411.png',
+  OCNA: '/assets/aistudio/ocna-rs-badge.png',
+  VCSA: '/assets/aistudio/vigi-vcsa-badge.png',
+  APNIC: '/assets/aistudio/apnic-irm-logo.png',
+  ASPIRE: '/assets/aistudio/image_148ae393.png',
+};
+
+export function resolveCertificationLogo(
+  cert: Pick<CertificationItem, 'name' | 'certificateAssetUrl'>
+): string {
+  const custom = (cert.certificateAssetUrl || '').trim();
+  if (custom) return custom;
+  const upper = (cert.name || '').toUpperCase();
+  if (upper.includes('MTCIPV6E')) return DEFAULT_CERTIFICATION_LOGOS.MTCIPV6E;
+  if (upper.includes('MTCRE')) return DEFAULT_CERTIFICATION_LOGOS.MTCRE;
+  if (upper.includes('MTCNA')) return DEFAULT_CERTIFICATION_LOGOS.MTCNA;
+  if (upper.includes('OCNA') || upper.includes('OMADA')) return DEFAULT_CERTIFICATION_LOGOS.OCNA;
+  if (upper.includes('VCSA') || upper.includes('VIGI')) return DEFAULT_CERTIFICATION_LOGOS.VCSA;
+  if (upper.includes('APNIC') || upper.includes('INTERNET RESOURCE MANAGEMENT')) {
+    return DEFAULT_CERTIFICATION_LOGOS.APNIC;
+  }
+  if (upper.includes('ASPIRE')) return DEFAULT_CERTIFICATION_LOGOS.ASPIRE;
+  return '';
 }

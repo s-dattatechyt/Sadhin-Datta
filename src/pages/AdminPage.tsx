@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Award,
+  BookOpen,
   Briefcase,
   FileText,
   FolderGit2,
@@ -15,6 +16,7 @@ import {
   Settings,
   ShieldCheck,
   Sliders,
+  Terminal,
   Wrench,
   ExternalLink,
 } from 'lucide-react';
@@ -25,7 +27,7 @@ import type {
   ContactSubmission,
   MediaAsset,
 } from '../types/portfolio';
-import { listAdminCollection, seedSamplePortfolioToFirestore } from '../admin/adminService';
+import { listAdminCollection, seedDefaultPortfolioToFirestore } from '../admin/adminService';
 import { AdminOverview } from '../admin/AdminOverview';
 import {
   AdminContactEditor,
@@ -35,6 +37,7 @@ import {
 } from '../admin/AdminSettingsAndSections';
 import { AdminAccessManager } from '../admin/AdminAccessManager';
 import { AdminContentCrud } from '../admin/AdminContentCrud';
+import { AdminLabsManager } from '../admin/AdminLabsManager';
 import {
   AdminAuditViewer,
   AdminContactInbox,
@@ -52,9 +55,11 @@ type AdminTab =
   | 'experience'
   | 'skills'
   | 'certifications'
+  | 'courses'
   | 'education'
   | 'achievements'
   | 'blog'
+  | 'labs'
   | 'gallery'
   | 'testimonials'
   | 'contact_settings'
@@ -111,7 +116,7 @@ export function AdminPage() {
   const handleSeed = async () => {
     setSeeding(true);
     try {
-      await seedSamplePortfolioToFirestore();
+      await seedDefaultPortfolioToFirestore();
       await refreshPortfolio();
       await loadAdminData();
     } finally {
@@ -229,11 +234,13 @@ export function AdminPage() {
       items: [
         { id: 'projects', name: 'Projects & Case Studies', icon: <FolderGit2 className="w-4 h-4" /> },
         { id: 'experience', name: 'Experience & Company', icon: <Briefcase className="w-4 h-4" /> },
-        { id: 'skills', name: 'Technical Capabilities', icon: <Wrench className="w-4 h-4" /> },
-        { id: 'certifications', name: 'Certifications & Training', icon: <Award className="w-4 h-4" /> },
+        { id: 'skills', name: 'Capabilities & My Skills', icon: <Wrench className="w-4 h-4" /> },
+        { id: 'certifications', name: 'Professional Certifications', icon: <Award className="w-4 h-4" /> },
+        { id: 'courses', name: 'Professional Courses', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'education', name: 'Education', icon: <GraduationCap className="w-4 h-4" /> },
         { id: 'achievements', name: 'Achievements & Community', icon: <Layers className="w-4 h-4" /> },
         { id: 'blog', name: 'Knowledge Hub', icon: <FileText className="w-4 h-4" /> },
+        { id: 'labs', name: 'Networking LABs', icon: <Terminal className="w-4 h-4" /> },
         { id: 'gallery', name: 'Gallery', icon: <ImageIcon className="w-4 h-4" /> },
         { id: 'contact_settings', name: 'Contact Details', icon: <Mail className="w-4 h-4" /> },
         { id: 'testimonials', name: 'Testimonials', icon: <MessageSquareQuote className="w-4 h-4" /> },
@@ -336,11 +343,13 @@ export function AdminPage() {
           {activeTab === 'settings' && <AdminGlobalSettings />}
           {activeTab === 'view_options' && <AdminViewPageOptions />}
           {activeTab === 'sections' && <AdminSectionsManager />}
+          {activeTab === 'labs' && <AdminLabsManager />}
           {activeTab === 'contact_settings' && <AdminContactEditor />}
           {(activeTab === 'projects' ||
             activeTab === 'experience' ||
             activeTab === 'skills' ||
             activeTab === 'certifications' ||
+            activeTab === 'courses' ||
             activeTab === 'education' ||
             activeTab === 'achievements' ||
             activeTab === 'blog' ||

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 interface CodeBlockProps {
@@ -9,12 +9,20 @@ interface CodeBlockProps {
 
 export function CodeBlock({ title, language = 'routeros', code }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
     } catch {
       // ignore clipboard errors
     }
@@ -39,7 +47,7 @@ export function CodeBlock({ title, language = 'routeros', code }: CodeBlockProps
       }
       if (/^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|2001:db8::)/.test(part)) {
         return (
-          <span key={idx} className="text-sky-300">
+          <span key={idx} className="text-[#DC9666]">
             {part}
           </span>
         );
@@ -49,16 +57,16 @@ export function CodeBlock({ title, language = 'routeros', code }: CodeBlockProps
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
+    <div className="rounded-2xl border border-[#263142] dark:border-slate-800 bg-[#131A24] text-[#FAF7F2] overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-[#0D131C] border-b border-[#263142]">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="text-xs font-mono text-sky-400 uppercase tracking-wider shrink-0">
+          <span className="text-xs font-mono text-[#DC9666] uppercase tracking-wider shrink-0">
             {language}
           </span>
           {title && (
             <>
-              <span className="text-slate-600" aria-hidden="true">/</span>
-              <span className="text-xs text-slate-300 truncate">{title}</span>
+              <span className="text-slate-500" aria-hidden="true">/</span>
+              <span className="text-xs text-[#D6CEC4] truncate">{title}</span>
             </>
           )}
         </div>
@@ -66,7 +74,7 @@ export function CodeBlock({ title, language = 'routeros', code }: CodeBlockProps
           type="button"
           onClick={handleCopy}
           aria-label={`Copy ${title || 'configuration'} snippet`}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium text-[#D6CEC4] hover:text-white hover:bg-white/10 transition-colors shrink-0"
         >
           {copied ? (
             <>
@@ -86,10 +94,10 @@ export function CodeBlock({ title, language = 'routeros', code }: CodeBlockProps
           <tbody>
             {lines.map((line, i) => (
               <tr key={i}>
-                <td className="select-none pr-4 text-right text-slate-600 w-8 align-top tabular-nums">
+                <td className="select-none pr-4 text-right text-slate-500 w-8 align-top tabular-nums">
                   {i + 1}
                 </td>
-                <td className="whitespace-pre text-slate-100">{renderHighlightedLine(line)}</td>
+                <td className="whitespace-pre text-[#FAF7F2]">{renderHighlightedLine(line)}</td>
               </tr>
             ))}
           </tbody>

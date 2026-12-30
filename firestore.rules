@@ -180,7 +180,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'key', 'title', 'enabled', 'order', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['id', 'key', 'title', 'subtitle', 'enabled', 'order', 'layout', 'createdAt', 'updatedAt'])
         && data.id == sectionId
-        && data.key in ['hero', 'about', 'skills', 'experience', 'projects', 'certifications', 'education', 'achievements', 'blog', 'resume', 'contact']
+        && data.key in ['hero', 'about', 'skills', 'experience', 'projects', 'certifications', 'courses', 'education', 'achievements', 'blog', 'resume', 'contact']
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && isOptionalString(data, 'subtitle', 300)
         && data.enabled is bool
@@ -282,6 +282,26 @@ service cloud.firestore {
         && isOptionalString(data, 'verificationUrl', 400)
         && isOptionalString(data, 'certificateAssetUrl', 500)
         && isBoundedStringArray(data, 'skillsCovered', 15, 80)
+        && data.order is int && data.order >= 0 && data.order <= 500
+        && isOptionalBool(data, 'isSample')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourse(data, courseId) {
+      return data.keys().hasAll(['id', 'title', 'provider', 'period', 'description', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'title', 'provider', 'period', 'credentialId',
+          'description', 'verificationUrl', 'order', 'isSample',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == courseId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 120
+        && data.period is string && data.period.size() >= 1 && data.period.size() <= 60
+        && isOptionalString(data, 'credentialId', 100)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1000
+        && isOptionalString(data, 'verificationUrl', 400)
         && data.order is int && data.order >= 0 && data.order <= 500
         && isOptionalBool(data, 'isSample')
         && data.createdAt is timestamp
@@ -492,6 +512,14 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(certId) && isValidCertification(incoming(), certId) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(certId) && isValidCertification(incoming(), certId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(certId);
+    }
+
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(courseId) && isValidCourse(incoming(), courseId) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming(), courseId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(courseId);
     }
 
     match /education/{eduId} {

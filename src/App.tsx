@@ -3,23 +3,38 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
+import { ContactMailModal } from './components/ContactMailModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { PortfolioProvider, usePortfolio } from './context/PortfolioContext';
-import { AdminPage } from './pages/AdminPage';
-import { BlogPage } from './pages/BlogPage';
-import { BlogPostPage } from './pages/BlogPostPage';
-import { ContactPage } from './pages/ContactPage';
-import { GalleryPage } from './pages/GalleryPage';
 import { HomePage } from './pages/HomePage';
-import { ProjectDetailPage } from './pages/ProjectDetailPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { ResumePage } from './pages/ResumePage';
+
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const BlogPage = lazy(() => import('./pages/BlogPage').then((m) => ({ default: m.BlogPage })));
+const BlogPostPage = lazy(() => import('./pages/BlogPostPage').then((m) => ({ default: m.BlogPostPage })));
+const ContactPage = lazy(() => import('./pages/ContactPage').then((m) => ({ default: m.ContactPage })));
+const GalleryPage = lazy(() => import('./pages/GalleryPage').then((m) => ({ default: m.GalleryPage })));
+const NetworkingLabsPage = lazy(() =>
+  import('./pages/NetworkingLabsPage').then((m) => ({ default: m.NetworkingLabsPage }))
+);
+const ProjectDetailPage = lazy(() =>
+  import('./pages/ProjectDetailPage').then((m) => ({ default: m.ProjectDetailPage }))
+);
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const ResumePage = lazy(() => import('./pages/ResumePage').then((m) => ({ default: m.ResumePage })));
+
+function RouteFallback() {
+  return (
+    <div className="flex-1 flex items-center justify-center py-24 text-sm text-[#6B5E53] dark:text-slate-400">
+      Loading...
+    </div>
+  );
+}
 
 function AppRouter() {
-  const { currentPath } = usePortfolio();
+  const { currentPath, contactMailModalOpen, closeContactMailModal } = usePortfolio();
   const path = currentPath.replace(/\/+$/, '') || '/';
 
   let page: React.ReactNode;
@@ -33,6 +48,8 @@ function AppRouter() {
     page = <BlogPage />;
   } else if (path.startsWith('/blog/')) {
     page = <BlogPostPage slug={path.slice('/blog/'.length)} />;
+  } else if (path === '/labs') {
+    page = <NetworkingLabsPage />;
   } else if (path === '/gallery') {
     page = <GalleryPage />;
   } else if (path === '/resume') {
@@ -56,8 +73,11 @@ function AppRouter() {
       }
     >
       <Header />
-      <div className={isAdminRoute ? 'flex-1 min-h-0 flex flex-col' : 'flex-1'}>{page}</div>
+      <div className={isAdminRoute ? 'flex-1 min-h-0 flex flex-col' : 'flex-1'}>
+        <Suspense fallback={<RouteFallback />}>{page}</Suspense>
+      </div>
       {!isAdminRoute && <Footer />}
+      <ContactMailModal open={contactMailModalOpen} onClose={closeContactMailModal} />
     </div>
   );
 }

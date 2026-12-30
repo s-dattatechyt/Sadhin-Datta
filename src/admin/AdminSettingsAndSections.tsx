@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ExternalLink, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ExternalLink, RotateCcw, Upload } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import type { GlobalViewOptions, PortfolioSection, SiteSettings } from '../types/portfolio';
 import {
@@ -7,7 +7,7 @@ import {
   DEFAULT_GLOBAL_VIEW_OPTIONS,
   isHomepageSection,
 } from '../utils/portfolioLogic';
-import { saveEntityDoc } from './adminService';
+import { saveEntityDoc, uploadFileAuthenticated } from './adminService';
 
 const HEADING_FONT_OPTIONS = [
   'Plus Jakarta Sans',
@@ -29,6 +29,7 @@ export function AdminGlobalSettings() {
   const { settings, refreshPortfolio, setTheme } = usePortfolio();
   const [form, setForm] = useState<SiteSettings>(settings);
   const [saving, setSaving] = useState(false);
+  const [uploadingPortrait, setUploadingPortrait] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -38,6 +39,36 @@ export function AdminGlobalSettings() {
 
   const update = <K extends keyof SiteSettings>(key: K, val: SiteSettings[K]) => {
     setForm((prev) => ({ ...prev, [key]: val }));
+  };
+
+  const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPortrait(true);
+    setSavedMsg('');
+    setErrorMsg('');
+    try {
+      const uploaded = await uploadFileAuthenticated(file, 'media');
+      if (uploaded.kind !== 'image') {
+        throw new Error('Please choose a PNG, JPEG, or WEBP image file.');
+      }
+      await saveEntityDoc(
+        'media_assets',
+        uploaded.id,
+        {
+          ...uploaded,
+          altText: `${form.personalName || 'Profile'} portrait`,
+        },
+        `Uploaded profile portrait ${uploaded.fileName}`
+      );
+      update('profileImageUrl', uploaded.url);
+      setSavedMsg(`Uploaded ${uploaded.fileName} and updated Profile Image URL. Click "Publish Settings" to save.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to upload portrait image.');
+    } finally {
+      setUploadingPortrait(false);
+      e.target.value = '';
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -111,6 +142,7 @@ export function AdminGlobalSettings() {
           <input
             type="text"
             required
+            maxLength={80}
             value={form.siteName}
             onChange={(e) => update('siteName', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -123,6 +155,7 @@ export function AdminGlobalSettings() {
           <input
             type="text"
             required
+            maxLength={80}
             value={form.personalName}
             onChange={(e) => update('personalName', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -135,6 +168,7 @@ export function AdminGlobalSettings() {
           <input
             type="text"
             required
+            maxLength={180}
             value={form.headline}
             onChange={(e) => update('headline', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -147,6 +181,7 @@ export function AdminGlobalSettings() {
           <textarea
             rows={3}
             required
+            maxLength={600}
             value={form.intro}
             onChange={(e) => update('intro', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -158,6 +193,7 @@ export function AdminGlobalSettings() {
           </label>
           <input
             type="text"
+            maxLength={120}
             value={form.location}
             onChange={(e) => update('location', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -169,6 +205,7 @@ export function AdminGlobalSettings() {
           </label>
           <input
             type="text"
+            maxLength={120}
             value={form.availability}
             onChange={(e) => update('availability', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -188,11 +225,23 @@ export function AdminGlobalSettings() {
             </label>
             <input
               type="text"
+              maxLength={500}
               value={form.profileImageUrl}
               onChange={(e) => update('profileImageUrl', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
             />
           </div>
+          <label className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer shrink-0">
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{uploadingPortrait ? 'Uploading...' : 'Upload Portrait'}</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handlePortraitUpload}
+              disabled={uploadingPortrait}
+              className="hidden"
+            />
+          </label>
         </div>
         <div className="md:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -223,6 +272,7 @@ export function AdminGlobalSettings() {
           </label>
           <input
             type="email"
+            maxLength={160}
             value={form.contactEmail}
             onChange={(e) => update('contactEmail', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -234,6 +284,7 @@ export function AdminGlobalSettings() {
           </label>
           <input
             type="url"
+            maxLength={300}
             value={form.websiteUrl}
             onChange={(e) => update('websiteUrl', e.target.value)}
             placeholder="https://example.com"
@@ -246,6 +297,7 @@ export function AdminGlobalSettings() {
           </label>
           <input
             type="url"
+            maxLength={300}
             value={form.linkedinUrl}
             onChange={(e) => update('linkedinUrl', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -257,6 +309,7 @@ export function AdminGlobalSettings() {
           </label>
           <input
             type="url"
+            maxLength={300}
             value={form.githubUrl}
             onChange={(e) => update('githubUrl', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -407,6 +460,7 @@ export function AdminGlobalSettings() {
           </label>
           <textarea
             rows={4}
+            maxLength={4000}
             value={form.aboutBio}
             onChange={(e) => update('aboutBio', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -419,6 +473,7 @@ export function AdminGlobalSettings() {
             </label>
             <textarea
               rows={3}
+              maxLength={2000}
               value={form.aboutJourney}
               onChange={(e) => update('aboutJourney', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -430,6 +485,7 @@ export function AdminGlobalSettings() {
             </label>
             <textarea
               rows={3}
+              maxLength={1000}
               value={form.aboutPhilosophy}
               onChange={(e) => update('aboutPhilosophy', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -441,6 +497,7 @@ export function AdminGlobalSettings() {
             </label>
             <textarea
               rows={3}
+              maxLength={1000}
               value={form.aboutInterests}
               onChange={(e) => update('aboutInterests', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -452,6 +509,7 @@ export function AdminGlobalSettings() {
             </label>
             <textarea
               rows={3}
+              maxLength={1000}
               value={form.aboutGoals}
               onChange={(e) => update('aboutGoals', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -463,6 +521,7 @@ export function AdminGlobalSettings() {
             </label>
             <input
               type="text"
+              maxLength={200}
               value={form.aboutRole}
               onChange={(e) => update('aboutRole', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -474,6 +533,7 @@ export function AdminGlobalSettings() {
             </label>
             <input
               type="text"
+              maxLength={120}
               value={form.seoTitle}
               onChange={(e) => update('seoTitle', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -485,6 +545,7 @@ export function AdminGlobalSettings() {
             </label>
             <input
               type="text"
+              maxLength={300}
               value={form.seoDescription}
               onChange={(e) => update('seoDescription', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -496,6 +557,7 @@ export function AdminGlobalSettings() {
             </label>
             <input
               type="text"
+              maxLength={500}
               value={form.ogImageUrl || ''}
               onChange={(e) => update('ogImageUrl', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -508,6 +570,7 @@ export function AdminGlobalSettings() {
           </label>
           <input
             type="text"
+            maxLength={240}
             value={form.footerText}
             onChange={(e) => update('footerText', e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -598,7 +661,7 @@ export function AdminViewPageOptions() {
 
       for (const sec of homepageSections) {
         const nextEnabled = sectionVisibility[sec.id] ?? sec.enabled;
-        if (nextEnabled !== sec.enabled || sec.id === 'sec_my_skills') {
+        if (nextEnabled !== sec.enabled || sec.id === 'sec_my_skills' || sec.id === 'sec_courses') {
           await saveEntityDoc(
             'portfolio_sections',
             sec.id,
@@ -699,10 +762,11 @@ export function AdminViewPageOptions() {
             { key: 'showCaseStudies' as const, label: 'Sub-option: Technical Case Studies' },
             { key: 'showKnowledgeHub' as const, label: 'Sub-option: Knowledge Hub' },
             { key: 'showArticles' as const, label: 'Sub-option: Articles' },
+            { key: 'showLabs' as const, label: 'Sub-option: Networking LABs' },
             { key: 'showGallery' as const, label: 'Show "Gallery" Link' },
             { key: 'showResume' as const, label: 'Show "Resume" Link' },
             { key: 'showContact' as const, label: 'Show "Contact" Link' },
-            { key: 'showCvButton' as const, label: 'Show Header "Download CV" Button' },
+            { key: 'showCvButton' as const, label: 'Show "Download CV" Button (Public View)' },
           ].map((item) => (
             <label
               key={item.key}
@@ -790,6 +854,7 @@ export function AdminViewPageOptions() {
             { key: 'showResumeLink' as const, label: 'Show "Interactive Resume" Link' },
             { key: 'showThemeToggle' as const, label: 'Show Hero Dark/Light Toggle' },
             { key: 'showFocusStrip' as const, label: 'Show 4-Column Engineering Strip' },
+            { key: 'showConnectBar' as const, label: 'Show Hero "Let\'s Connect" Dark Bar' },
           ].map((item) => (
             <label
               key={item.key}
@@ -828,7 +893,7 @@ export function AdminViewPageOptions() {
             Homepage Section Visibility
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Show or hide each main page section independently—including Technical Capabilities and My Skills as two separate sections.
+            Show or hide each main page section independently—including Technical Capabilities, My Skills, Professional Certifications, and Professional Courses.
           </p>
         </div>
 
@@ -1072,6 +1137,108 @@ export function AdminViewPageOptions() {
                       pages: {
                         ...prev.pages,
                         blog: { ...prev.pages.blog, subtitle: e.target.value },
+                      },
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Networking LABs (/labs) */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Networking LABs Page (Dropdown Only)
+                </h4>
+                <span className="text-xs font-mono text-slate-500">/labs</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => navigate('/labs')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  <span>Open Page</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </button>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={opts.pages.labs.enabled}
+                    onChange={(e) =>
+                      setOpts((prev) => ({
+                        ...prev,
+                        pages: {
+                          ...prev.pages,
+                          labs: { ...prev.pages.labs, enabled: e.target.checked },
+                        },
+                      }))
+                    }
+                    className="rounded border-slate-300"
+                  />
+                  <span>{opts.pages.labs.enabled ? 'Page Enabled' : 'Page Hidden'}</span>
+                </label>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Page Title
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={opts.pages.labs.title}
+                  onChange={(e) =>
+                    setOpts((prev) => ({
+                      ...prev,
+                      pages: {
+                        ...prev.pages,
+                        labs: { ...prev.pages.labs, title: e.target.value },
+                      },
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Lab Grid Layout
+                </label>
+                <select
+                  value={opts.pages.labs.layout}
+                  onChange={(e) =>
+                    setOpts((prev) => ({
+                      ...prev,
+                      pages: {
+                        ...prev.pages,
+                        labs: { ...prev.pages.labs, layout: e.target.value },
+                      },
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="grid-2">2-Column Labs</option>
+                  <option value="grid-1">Single-Column Focus</option>
+                </select>
+              </div>
+              <div className="md:col-span-3">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Page Subtitle
+                </label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={opts.pages.labs.subtitle}
+                  onChange={(e) =>
+                    setOpts((prev) => ({
+                      ...prev,
+                      pages: {
+                        ...prev.pages,
+                        labs: { ...prev.pages.labs, subtitle: e.target.value },
                       },
                     }))
                   }
@@ -1379,6 +1546,47 @@ export function AdminViewPageOptions() {
                 />
               </div>
             </div>
+            <div className="pt-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-6 text-xs">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={opts.pages.contact.showDetails}
+                    onChange={(e) =>
+                      setOpts((prev) => ({
+                        ...prev,
+                        pages: {
+                          ...prev.pages,
+                          contact: { ...prev.pages.contact, showDetails: e.target.checked },
+                        },
+                      }))
+                    }
+                    className="rounded border-slate-300"
+                  />
+                  <span>Show Contact Details Section</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={opts.pages.contact.showForm}
+                    onChange={(e) =>
+                      setOpts((prev) => ({
+                        ...prev,
+                        pages: {
+                          ...prev.pages,
+                          contact: { ...prev.pages.contact, showForm: e.target.checked },
+                        },
+                      }))
+                    }
+                    className="rounded border-slate-300"
+                  />
+                  <span>Show Contact Form Section</span>
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Applies to both the Homepage Contact section and the /contact page. When either section is hidden, the remaining visible section automatically centers in the middle.
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -1398,8 +1606,7 @@ export function AdminViewPageOptions() {
           {[
             { key: 'showNavLinks' as const, label: 'Show Footer Page Links' },
             { key: 'showSocialLinks' as const, label: 'Show LinkedIn & GitHub Links' },
-            { key: 'showSitemap' as const, label: 'Show Sitemap Link' },
-            { key: 'showAdminLink' as const, label: 'Show Admin CMS Link' },
+            { key: 'showAdminLink' as const, label: 'Show "CMS" Link' },
             { key: 'showThemeToggle' as const, label: 'Show Footer Dark/Light Toggle' },
           ].map((item) => (
             <label
@@ -1525,6 +1732,7 @@ export function AdminSectionsManager() {
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
                 type="text"
+                maxLength={120}
                 value={sec.title}
                 aria-label={`Title for ${sec.key}`}
                 onChange={(e) => updateItem(idx, { title: e.target.value })}
@@ -1532,6 +1740,7 @@ export function AdminSectionsManager() {
               />
               <input
                 type="text"
+                maxLength={300}
                 value={sec.subtitle}
                 aria-label={`Subtitle for ${sec.key}`}
                 onChange={(e) => updateItem(idx, { subtitle: e.target.value })}
@@ -1577,9 +1786,10 @@ export function AdminContactEditor() {
   const [linkedinUrl, setLinkedinUrl] = useState(settings.linkedinUrl);
   const [githubUrl, setGithubUrl] = useState(settings.githubUrl);
   const [websiteUrl, setWebsiteUrl] = useState(settings.websiteUrl || '');
-  const [sectionTitle, setSectionTitle] = useState(contactSection?.title || 'Contact');
+  const [sectionTitle, setSectionTitle] = useState(contactSection?.title || 'Get in touch');
   const [sectionSubtitle, setSectionSubtitle] = useState(
-    contactSection?.subtitle || 'Direct recruiter and hiring manager inquiry channel'
+    contactSection?.subtitle ||
+      'Looking for a secure network architecture or need IT consultation?'
   );
   const [sectionEnabled, setSectionEnabled] = useState(contactSection?.enabled ?? true);
 
@@ -1629,7 +1839,7 @@ export function AdminContactEditor() {
       if (contactSection) {
         const updatedSec: PortfolioSection = {
           ...contactSection,
-          title: sectionTitle.trim() || 'Contact',
+          title: sectionTitle.trim() || 'Get in touch',
           subtitle: sectionSubtitle.trim(),
           enabled: sectionEnabled,
         };
@@ -1690,6 +1900,7 @@ export function AdminContactEditor() {
           <input
             type="email"
             required
+            maxLength={160}
             value={contactEmail}
             onChange={(e) => setContactEmail(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -1702,6 +1913,7 @@ export function AdminContactEditor() {
           <input
             type="text"
             required
+            maxLength={120}
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -1714,6 +1926,7 @@ export function AdminContactEditor() {
           <input
             type="text"
             required
+            maxLength={120}
             value={availability}
             onChange={(e) => setAvailability(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -1725,6 +1938,7 @@ export function AdminContactEditor() {
           </label>
           <input
             type="url"
+            maxLength={300}
             value={linkedinUrl}
             onChange={(e) => setLinkedinUrl(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -1736,6 +1950,7 @@ export function AdminContactEditor() {
           </label>
           <input
             type="url"
+            maxLength={300}
             value={githubUrl}
             onChange={(e) => setGithubUrl(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -1747,6 +1962,7 @@ export function AdminContactEditor() {
           </label>
           <input
             type="url"
+            maxLength={300}
             value={websiteUrl}
             onChange={(e) => setWebsiteUrl(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -1760,6 +1976,7 @@ export function AdminContactEditor() {
             </label>
             <input
               type="text"
+              maxLength={120}
               value={sectionTitle}
               onChange={(e) => setSectionTitle(e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -1771,6 +1988,7 @@ export function AdminContactEditor() {
             </label>
             <input
               type="text"
+              maxLength={300}
               value={sectionSubtitle}
               onChange={(e) => setSectionSubtitle(e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"

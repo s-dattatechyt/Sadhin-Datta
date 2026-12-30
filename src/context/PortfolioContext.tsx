@@ -26,6 +26,7 @@ import {
   SEED_ACHIEVEMENTS,
   SEED_BLOG_POSTS,
   SEED_CERTIFICATIONS,
+  SEED_COURSES,
   SEED_CV_VERSIONS,
   SEED_EDUCATION,
   SEED_EXPERIENCES,
@@ -40,6 +41,7 @@ import type {
   AchievementItem,
   BlogPost,
   CertificationItem,
+  CourseItem,
   CvVersion,
   EducationItem,
   ExperienceItem,
@@ -57,11 +59,21 @@ import {
   extractGlobalViewOptions,
   formatExperiencePeriod,
   formatSkillSummaryLine,
+  isLegacySeedAchievements,
+  isLegacySeedBlogPosts,
   isLegacySeedCertifications,
+  isLegacySeedGallery,
+  isLegacySeedProjects,
   isLegacySeedSkills,
+  LEGACY_SAMPLE_ACHIEVEMENT_IDS,
+  LEGACY_SAMPLE_BLOG_IDS,
+  LEGACY_SAMPLE_GALLERY_IDS,
+  LEGACY_SAMPLE_PROJECT_IDS,
   LEGACY_SEED_CERT_IDS,
   LEGACY_SEED_SKILL_IDS,
+  PREVIOUS_DEFAULT_SKILL_IDS,
   sortSections,
+  upgradeLegacyCvVersions,
   upgradeLegacySections,
   upgradeLegacySiteSettings,
 } from '../utils/portfolioLogic';
@@ -74,6 +86,7 @@ interface PortfolioContextValue {
   experiences: ExperienceItem[];
   projects: ProjectItem[];
   certifications: CertificationItem[];
+  courses: CourseItem[];
   education: EducationItem[];
   achievements: AchievementItem[];
   blogPosts: BlogPost[];
@@ -98,6 +111,9 @@ interface PortfolioContextValue {
   downloadDefaultCv: () => Promise<void>;
   currentPath: string;
   navigate: (to: string) => void;
+  contactMailModalOpen: boolean;
+  openContactMailModal: () => void;
+  closeContactMailModal: () => void;
   submitContactForm: (payload: {
     name: string;
     email: string;
@@ -117,6 +133,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [experiences, setExperiences] = useState<ExperienceItem[]>(SEED_EXPERIENCES);
   const [projects, setProjects] = useState<ProjectItem[]>(SEED_PROJECTS);
   const [certifications, setCertifications] = useState<CertificationItem[]>(SEED_CERTIFICATIONS);
+  const [courses, setCourses] = useState<CourseItem[]>(SEED_COURSES);
   const [education, setEducation] = useState<EducationItem[]>(SEED_EDUCATION);
   const [achievements, setAchievements] = useState<AchievementItem[]>(SEED_ACHIEVEMENTS);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>(SEED_BLOG_POSTS);
@@ -130,6 +147,15 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
 
   const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname || '/');
+  const [contactMailModalOpen, setContactMailModalOpen] = useState(false);
+
+  const openContactMailModal = useCallback(() => {
+    setContactMailModalOpen(true);
+  }, []);
+
+  const closeContactMailModal = useCallback(() => {
+    setContactMailModalOpen(false);
+  }, []);
 
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     try {
@@ -191,6 +217,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const syncedEduExpRef = useRef(false);
   const syncedSkillsCertsRef = useRef(false);
   const syncedMySkillsSecRef = useRef(false);
+  const syncedCoursesRef = useRef(false);
+  const syncedCvRef = useRef(false);
+  const syncedCleanContentRef = useRef(false);
+  const syncedContactCopyRef = useRef(false);
 
   const refreshAdminAccess = useCallback(async () => {
     if (!user || !user.emailVerified || !user.email) {
@@ -332,6 +362,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         liveExp,
         liveProjects,
         liveCerts,
+        liveCourses,
         liveEdu,
         liveAch,
         livePosts,
@@ -344,6 +375,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         loadCollectionSafe<ExperienceItem>('experiences', false, 'order'),
         loadCollectionSafe<ProjectItem>('projects', !isAdminUser, 'order'),
         loadCollectionSafe<CertificationItem>('certifications', false, 'order'),
+        loadCollectionSafe<CourseItem>('courses', false, 'order'),
         loadCollectionSafe<EducationItem>('education', false, 'order'),
         loadCollectionSafe<AchievementItem>('achievements', false, 'order'),
         loadCollectionSafe<BlogPost>('blog_posts', !isAdminUser, 'publishedAt'),
@@ -354,33 +386,52 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
       if (hasLiveSettings) {
         let upgradedCertSec: PortfolioSection | null = null;
+        let upgradedContactSec: PortfolioSection | null = null;
         let addedMySkillsSec: PortfolioSection | null = null;
+        let addedCoursesSec: PortfolioSection | null = null;
         if (liveSections && liveSections.length > 0) {
           const {
             sections: nextSections,
             upgradedCertSection,
+            upgradedContactSection,
             addedMySkillsSection,
+            addedCoursesSection,
           } = upgradeLegacySections(liveSections);
           upgradedCertSec = upgradedCertSection;
+          upgradedContactSec = upgradedContactSection;
           addedMySkillsSec = addedMySkillsSection;
+          addedCoursesSec = addedCoursesSection;
           setSections(nextSections);
         }
         const replaceSkills = !liveSkills || liveSkills.length === 0 || isLegacySeedSkills(liveSkills);
         const replaceCerts = !liveCerts || liveCerts.length === 0 || isLegacySeedCertifications(liveCerts);
+        const replaceProjects = !liveProjects || liveProjects.length === 0 || isLegacySeedProjects(liveProjects);
+        const replaceAchievements = !liveAch || liveAch.length === 0 || isLegacySeedAchievements(liveAch);
+        const replaceBlogPosts = !livePosts || livePosts.length === 0 || isLegacySeedBlogPosts(livePosts);
+        const replaceGallery = !liveGallery || liveGallery.length === 0 || isLegacySeedGallery(liveGallery);
+
         setSkills(replaceSkills ? SEED_SKILLS : liveSkills);
         setExperiences(liveExp && liveExp.length > 0 ? liveExp : SEED_EXPERIENCES);
-        if (liveProjects) setProjects(liveProjects);
+        setProjects(replaceProjects ? SEED_PROJECTS : liveProjects);
         setCertifications(replaceCerts ? SEED_CERTIFICATIONS : liveCerts);
+        const effectiveCourses = liveCourses && liveCourses.length > 0 ? liveCourses : SEED_COURSES;
+        setCourses([...effectiveCourses].sort((a, b) => a.order - b.order));
         setEducation(liveEdu && liveEdu.length > 0 ? liveEdu : SEED_EDUCATION);
-        if (liveAch) setAchievements(liveAch);
-        if (livePosts) setBlogPosts(livePosts);
+        setAchievements(replaceAchievements ? SEED_ACHIEVEMENTS : liveAch);
+        setBlogPosts(replaceBlogPosts ? SEED_BLOG_POSTS : livePosts);
         if (liveTestimonials) setTestimonials(liveTestimonials);
-        if (liveGallery && liveGallery.length > 0) {
-          setGalleryItems([...liveGallery].sort((a, b) => a.order - b.order));
+        setGalleryItems(
+          replaceGallery ? SEED_GALLERY_ITEMS : [...liveGallery].sort((a, b) => a.order - b.order)
+        );
+
+        let upgradedDefaultCv: CvVersion | null = null;
+        if (liveCvs && liveCvs.length > 0) {
+          const cvRes = upgradeLegacyCvVersions(liveCvs);
+          upgradedDefaultCv = cvRes.upgradedCv;
+          setCvVersions(cvRes.cvVersions);
         } else {
-          setGalleryItems(SEED_GALLERY_ITEMS);
+          setCvVersions(SEED_CV_VERSIONS);
         }
-        if (liveCvs && liveCvs.length > 0) setCvVersions(liveCvs);
 
         const missingExp = !liveExp || liveExp.length === 0;
         const missingEdu = !liveEdu || liveEdu.length === 0;
@@ -423,7 +474,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         if (isAdminUser && (replaceSkills || replaceCerts || upgradedCertSec) && !syncedSkillsCertsRef.current) {
           let alreadySyncedSkillsCerts = false;
           try {
-            alreadySyncedSkillsCerts = window.localStorage.getItem('netarch_seeded_skills_certs_v2') === '1';
+            alreadySyncedSkillsCerts = window.localStorage.getItem('netarch_seeded_skills_certs_v4') === '1';
           } catch {
             alreadySyncedSkillsCerts = false;
           }
@@ -442,6 +493,9 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
               for (const oldId of LEGACY_SEED_SKILL_IDS) {
                 batch.delete(doc(db, 'skills', oldId));
               }
+              for (const prevId of PREVIOUS_DEFAULT_SKILL_IDS) {
+                batch.delete(doc(db, 'skills', prevId));
+              }
               for (const sk of SEED_SKILLS) {
                 batch.set(doc(db, 'skills', sk.id), { ...sk, createdAt: now, updatedAt: now });
               }
@@ -450,6 +504,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
               for (const oldId of LEGACY_SEED_CERT_IDS) {
                 batch.delete(doc(db, 'certifications', oldId));
               }
+              batch.delete(doc(db, 'certifications', 'cert_security_plus'));
+              batch.delete(doc(db, 'certifications', 'cert_rhcsa'));
               for (const cert of SEED_CERTIFICATIONS) {
                 batch.set(doc(db, 'certifications', cert.id), { ...cert, createdAt: now, updatedAt: now });
               }
@@ -458,13 +514,75 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
               .commit()
               .then(() => {
                 try {
-                  window.localStorage.setItem('netarch_seeded_skills_certs_v2', '1');
+                  window.localStorage.setItem('netarch_seeded_skills_certs_v4', '1');
                 } catch {
                   // ignore storage errors
                 }
               })
               .catch(() => {
                 syncedSkillsCertsRef.current = false;
+              });
+          }
+        }
+
+        if (
+          isAdminUser &&
+          (replaceProjects || replaceAchievements || replaceBlogPosts || replaceGallery) &&
+          !syncedCleanContentRef.current
+        ) {
+          let alreadySyncedClean = false;
+          try {
+            alreadySyncedClean = window.localStorage.getItem('netarch_clean_original_content_v1') === '1';
+          } catch {
+            alreadySyncedClean = false;
+          }
+          if (!alreadySyncedClean) {
+            syncedCleanContentRef.current = true;
+            const batch = writeBatch(db);
+            const now = serverTimestamp();
+            if (replaceProjects) {
+              for (const oldId of LEGACY_SAMPLE_PROJECT_IDS) {
+                batch.delete(doc(db, 'projects', oldId));
+              }
+              for (const proj of SEED_PROJECTS) {
+                batch.set(doc(db, 'projects', proj.id), { ...proj, createdAt: now, updatedAt: now });
+              }
+            }
+            if (replaceAchievements) {
+              for (const oldId of LEGACY_SAMPLE_ACHIEVEMENT_IDS) {
+                batch.delete(doc(db, 'achievements', oldId));
+              }
+              for (const ach of SEED_ACHIEVEMENTS) {
+                batch.set(doc(db, 'achievements', ach.id), { ...ach, createdAt: now, updatedAt: now });
+              }
+            }
+            if (replaceBlogPosts) {
+              for (const oldId of LEGACY_SAMPLE_BLOG_IDS) {
+                batch.delete(doc(db, 'blog_posts', oldId));
+              }
+              for (const post of SEED_BLOG_POSTS) {
+                batch.set(doc(db, 'blog_posts', post.id), { ...post, createdAt: now, updatedAt: now });
+              }
+            }
+            if (replaceGallery) {
+              for (const oldId of LEGACY_SAMPLE_GALLERY_IDS) {
+                batch.delete(doc(db, 'gallery_items', oldId));
+              }
+              for (const item of SEED_GALLERY_ITEMS) {
+                batch.set(doc(db, 'gallery_items', item.id), { ...item, createdAt: now, updatedAt: now });
+              }
+            }
+            batch
+              .commit()
+              .then(() => {
+                try {
+                  window.localStorage.setItem('netarch_clean_original_content_v1', '1');
+                } catch {
+                  // ignore storage errors
+                }
+              })
+              .catch(() => {
+                syncedCleanContentRef.current = false;
               });
           }
         }
@@ -496,20 +614,121 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
               });
           }
         }
+
+        const missingCourses = !liveCourses || liveCourses.length === 0;
+        if (isAdminUser && (addedCoursesSec || missingCourses) && !syncedCoursesRef.current) {
+          let alreadySyncedCourses = false;
+          try {
+            alreadySyncedCourses = window.localStorage.getItem('netarch_seeded_courses_v1') === '1';
+          } catch {
+            alreadySyncedCourses = false;
+          }
+          if (!alreadySyncedCourses) {
+            syncedCoursesRef.current = true;
+            const batch = writeBatch(db);
+            const now = serverTimestamp();
+            if (addedCoursesSec) {
+              batch.set(doc(db, 'portfolio_sections', addedCoursesSec.id), {
+                ...addedCoursesSec,
+                createdAt: now,
+                updatedAt: now,
+              });
+            }
+            if (missingCourses) {
+              for (const course of SEED_COURSES) {
+                batch.set(doc(db, 'courses', course.id), { ...course, createdAt: now, updatedAt: now });
+              }
+            }
+            batch
+              .commit()
+              .then(() => {
+                try {
+                  window.localStorage.setItem('netarch_seeded_courses_v1', '1');
+                } catch {
+                  // ignore storage errors
+                }
+              })
+              .catch(() => {
+                syncedCoursesRef.current = false;
+              });
+          }
+        }
+
+        if (isAdminUser && upgradedContactSec && !syncedContactCopyRef.current) {
+          let alreadySyncedContact = false;
+          try {
+            alreadySyncedContact = window.localStorage.getItem('netarch_upgraded_contact_copy_v1') === '1';
+          } catch {
+            alreadySyncedContact = false;
+          }
+          if (!alreadySyncedContact) {
+            syncedContactCopyRef.current = true;
+            setDoc(
+              doc(db, 'portfolio_sections', upgradedContactSec.id),
+              { ...upgradedContactSec, updatedAt: serverTimestamp() },
+              { merge: true }
+            )
+              .then(() => {
+                try {
+                  window.localStorage.setItem('netarch_upgraded_contact_copy_v1', '1');
+                } catch {
+                  // ignore storage errors
+                }
+              })
+              .catch(() => {
+                syncedContactCopyRef.current = false;
+              });
+          }
+        }
+
+        if (isAdminUser && upgradedDefaultCv && !syncedCvRef.current) {
+          let alreadySyncedCv = false;
+          try {
+            alreadySyncedCv = window.localStorage.getItem('netarch_upgraded_cv_v1') === '1';
+          } catch {
+            alreadySyncedCv = false;
+          }
+          if (!alreadySyncedCv) {
+            syncedCvRef.current = true;
+            setDoc(
+              doc(db, 'cv_versions', upgradedDefaultCv.id),
+              {
+                ...upgradedDefaultCv,
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            )
+              .then(() => {
+                try {
+                  window.localStorage.setItem('netarch_upgraded_cv_v1', '1');
+                } catch {
+                  // ignore storage errors
+                }
+              })
+              .catch(() => {
+                syncedCvRef.current = false;
+              });
+          }
+        }
       } else {
         if (liveSections && liveSections.length > 0) setSections(sortSections(liveSections));
-        if (liveSkills && liveSkills.length > 0) setSkills(liveSkills);
+        if (liveSkills && liveSkills.length > 0 && !isLegacySeedSkills(liveSkills)) setSkills(liveSkills);
         if (liveExp && liveExp.length > 0) setExperiences(liveExp);
-        if (liveProjects && liveProjects.length > 0) setProjects(liveProjects);
-        if (liveCerts && liveCerts.length > 0) setCertifications(liveCerts);
+        if (liveProjects && liveProjects.length > 0 && !isLegacySeedProjects(liveProjects)) setProjects(liveProjects);
+        if (liveCerts && liveCerts.length > 0 && !isLegacySeedCertifications(liveCerts)) setCertifications(liveCerts);
+        if (liveCourses && liveCourses.length > 0) {
+          setCourses([...liveCourses].sort((a, b) => a.order - b.order));
+        }
         if (liveEdu && liveEdu.length > 0) setEducation(liveEdu);
-        if (liveAch && liveAch.length > 0) setAchievements(liveAch);
-        if (livePosts && livePosts.length > 0) setBlogPosts(livePosts);
+        if (liveAch && liveAch.length > 0 && !isLegacySeedAchievements(liveAch)) setAchievements(liveAch);
+        if (livePosts && livePosts.length > 0 && !isLegacySeedBlogPosts(livePosts)) setBlogPosts(livePosts);
         if (liveTestimonials && liveTestimonials.length > 0) setTestimonials(liveTestimonials);
-        if (liveGallery && liveGallery.length > 0) {
+        if (liveGallery && liveGallery.length > 0 && !isLegacySeedGallery(liveGallery)) {
           setGalleryItems([...liveGallery].sort((a, b) => a.order - b.order));
         }
-        if (liveCvs && liveCvs.length > 0) setCvVersions(liveCvs);
+        if (liveCvs && liveCvs.length > 0) {
+          setCvVersions(upgradeLegacyCvVersions(liveCvs).cvVersions);
+        }
       }
     } finally {
       setLoading(false);
@@ -684,40 +903,84 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     await signOut(auth);
   }, []);
 
-  const value: PortfolioContextValue = {
-    settings,
-    sections,
-    viewOptions,
-    skills,
-    experiences,
-    projects,
-    certifications,
-    education,
-    achievements,
-    blogPosts,
-    testimonials,
-    galleryItems,
-    cvVersions,
-    loading,
-    isUsingSeedData,
-    theme,
-    setTheme,
-    toggleTheme,
-    user,
-    authReady,
-    adminChecking,
-    isAdminUser,
-    primaryAdminEmail,
-    refreshAdminAccess,
-    signInWithGoogle,
-    signOutUser,
-    refreshPortfolio,
-    recordEvent,
-    downloadDefaultCv,
-    currentPath,
-    navigate,
-    submitContactForm,
-  };
+  const value = React.useMemo<PortfolioContextValue>(
+    () => ({
+      settings,
+      sections,
+      viewOptions,
+      skills,
+      experiences,
+      projects,
+      certifications,
+      courses,
+      education,
+      achievements,
+      blogPosts,
+      testimonials,
+      galleryItems,
+      cvVersions,
+      loading,
+      isUsingSeedData,
+      theme,
+      setTheme,
+      toggleTheme,
+      user,
+      authReady,
+      adminChecking,
+      isAdminUser,
+      primaryAdminEmail,
+      refreshAdminAccess,
+      signInWithGoogle,
+      signOutUser,
+      refreshPortfolio,
+      recordEvent,
+      downloadDefaultCv,
+      currentPath,
+      navigate,
+      contactMailModalOpen,
+      openContactMailModal,
+      closeContactMailModal,
+      submitContactForm,
+    }),
+    [
+      settings,
+      sections,
+      viewOptions,
+      skills,
+      experiences,
+      projects,
+      certifications,
+      courses,
+      education,
+      achievements,
+      blogPosts,
+      testimonials,
+      galleryItems,
+      cvVersions,
+      loading,
+      isUsingSeedData,
+      theme,
+      setTheme,
+      toggleTheme,
+      user,
+      authReady,
+      adminChecking,
+      isAdminUser,
+      primaryAdminEmail,
+      refreshAdminAccess,
+      signInWithGoogle,
+      signOutUser,
+      refreshPortfolio,
+      recordEvent,
+      downloadDefaultCv,
+      currentPath,
+      navigate,
+      contactMailModalOpen,
+      openContactMailModal,
+      closeContactMailModal,
+      submitContactForm,
+    ]
+  );
 
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>;
 }

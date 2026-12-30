@@ -41,12 +41,17 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 
-// Simple sliding-window rate limiter
+// Simple sliding-window rate limiter with opportunistic pruning
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 function rateLimit(maxRequests: number, windowMs: number) {
   return (req: Request, res: Response, next: NextFunction) => {
     const key = `${req.ip || 'unknown'}:${req.path}`;
     const now = Date.now();
+    if (rateBuckets.size > 200) {
+      for (const [k, v] of rateBuckets) {
+        if (v.resetAt <= now) rateBuckets.delete(k);
+      }
+    }
     const bucket = rateBuckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
       rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -305,16 +310,17 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
   const routes = [
     '/',
     '/projects',
-    '/projects/dual-homed-bgp-isp-edge',
-    '/projects/gpon-olt-ftth-provisioning',
-    '/projects/mikrotik-core-pppoe-bras',
-    '/projects/isp-telemetry-prometheus-librenms',
+    '/projects/office-vlan-intervlan-routing',
+    '/projects/mikrotik-pppoe-pcq-queues',
+    '/projects/single-area-ospf-dual-isp-failover',
+    '/projects/gpon-optical-verification-librenms',
     '/blog',
-    '/blog/bgp-route-flap-dampening-troubleshooting',
-    '/blog/mikrotik-fasttrack-queue-tree-architecture',
-    '/blog/gpon-optical-budget-troubleshooting',
+    '/blog/ipv4-subnetting-cidr-practical-guide',
+    '/blog/vlan-access-trunk-intervlan-routing',
+    '/blog/pppoe-mtu-1492-tcp-mss-clamping',
+    '/blog/noc-step-by-step-connectivity-triage',
+    '/labs',
     '/gallery',
-    '/resume',
     '/contact',
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${routes

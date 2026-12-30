@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { z } from 'zod';
 import { Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
@@ -11,7 +11,15 @@ const contactSchema = z.object({
   message: z.string().trim().min(10, 'Message must be at least 10 characters.').max(4000),
 });
 
-export function ContactFormCard() {
+export function ContactFormCard({
+  surface = 'cream',
+  idPrefix,
+}: {
+  surface?: 'cream' | 'white';
+  idPrefix?: string;
+}) {
+  const reactId = useId();
+  const fieldPrefix = idPrefix || `contact-${reactId}`;
   const { submitContactForm } = usePortfolio();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -66,14 +74,16 @@ export function ContactFormCard() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-5"
+      className={`rounded-2xl border border-[#EAE0D5] dark:border-slate-800 ${
+        surface === 'white' ? 'bg-white' : 'bg-[#FAF7F2]/80'
+      } dark:bg-slate-900 p-5 sm:p-8 space-y-5`}
       noValidate
     >
       {/* Hidden honeypot for automated spam bots */}
       <div className="hidden" aria-hidden="true">
-        <label htmlFor="contact-website">Leave empty</label>
+        <label htmlFor={`${fieldPrefix}-website`}>Leave empty</label>
         <input
-          id="contact-website"
+          id={`${fieldPrefix}-website`}
           type="text"
           tabIndex={-1}
           autoComplete="off"
@@ -85,36 +95,34 @@ export function ContactFormCard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label
-            htmlFor="contact-name"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+            htmlFor={`${fieldPrefix}-name`}
+            className="block text-xs font-semibold text-[#2A2622] dark:text-slate-300 mb-1.5"
           >
             Full Name *
           </label>
           <input
-            id="contact-name"
+            id={`${fieldPrefix}-name`}
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Jane Recruiter"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D8CBB8] dark:border-slate-700 bg-white dark:bg-slate-950 text-[#131A24] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B06F42]"
           />
         </div>
         <div>
           <label
-            htmlFor="contact-email"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+            htmlFor={`${fieldPrefix}-email`}
+            className="block text-xs font-semibold text-[#2A2622] dark:text-slate-300 mb-1.5"
           >
             Email Address *
           </label>
           <input
-            id="contact-email"
+            id={`${fieldPrefix}-email`}
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="jane@company.com"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D8CBB8] dark:border-slate-700 bg-white dark:bg-slate-950 text-[#131A24] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B06F42]"
           />
         </div>
       </div>
@@ -122,54 +130,51 @@ export function ContactFormCard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label
-            htmlFor="contact-company"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+            htmlFor={`${fieldPrefix}-company`}
+            className="block text-xs font-semibold text-[#2A2622] dark:text-slate-300 mb-1.5"
           >
             Organization / Team
           </label>
           <input
-            id="contact-company"
+            id={`${fieldPrefix}-company`}
             type="text"
             value={company}
             onChange={(e) => setCompany(e.target.value)}
-            placeholder="ISP / Enterprise Infrastructure"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D8CBB8] dark:border-slate-700 bg-white dark:bg-slate-950 text-[#131A24] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B06F42]"
           />
         </div>
         <div>
           <label
-            htmlFor="contact-subject"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+            htmlFor={`${fieldPrefix}-subject`}
+            className="block text-xs font-semibold text-[#2A2622] dark:text-slate-300 mb-1.5"
           >
             Subject *
           </label>
           <input
-            id="contact-subject"
+            id={`${fieldPrefix}-subject`}
             type="text"
             required
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            placeholder="Network Engineering Role / Consultation"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D8CBB8] dark:border-slate-700 bg-white dark:bg-slate-950 text-[#131A24] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B06F42]"
           />
         </div>
       </div>
 
       <div>
         <label
-          htmlFor="contact-message"
-          className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+          htmlFor={`${fieldPrefix}-message`}
+          className="block text-xs font-semibold text-[#2A2622] dark:text-slate-300 mb-1.5"
         >
           Message *
         </label>
         <textarea
-          id="contact-message"
+          id={`${fieldPrefix}-message`}
           rows={5}
           required
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Share role details, infrastructure stack, or interview timeline..."
-          className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D8CBB8] dark:border-slate-700 bg-white dark:bg-slate-950 text-[#131A24] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#B06F42]"
         />
       </div>
 
@@ -194,7 +199,7 @@ export function ContactFormCard() {
       <button
         type="submit"
         disabled={submitting}
-        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-60"
+        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold rounded-full bg-[#131A24] text-[#FAF7F2] hover:bg-[#232E3F] dark:bg-[#B06F42] dark:text-white dark:hover:bg-[#9B5E34] transition-colors disabled:opacity-60"
       >
         <Send className="w-4 h-4" aria-hidden="true" />
         {submitting ? 'Sending...' : 'Send Message'}

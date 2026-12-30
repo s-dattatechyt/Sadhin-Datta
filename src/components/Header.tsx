@@ -4,7 +4,14 @@ import { usePortfolio } from '../context/PortfolioContext';
 import { isSafeExternalUrl } from '../utils/portfolioLogic';
 
 export function Header() {
-  const { settings, viewOptions, currentPath, navigate, downloadDefaultCv } = usePortfolio();
+  const {
+    settings,
+    viewOptions,
+    currentPath,
+    navigate,
+    downloadDefaultCv,
+    openContactMailModal,
+  } = usePortfolio();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [studiesOpen, setStudiesOpen] = useState(false);
   const [mobileStudiesOpen, setMobileStudiesOpen] = useState(true);
@@ -50,6 +57,9 @@ export function Header() {
     ...(viewOptions.nav.showArticles && viewOptions.pages.blog.enabled
       ? [{ label: 'Articles', href: '/blog', key: 'articles' }]
       : []),
+    ...(viewOptions.nav.showLabs && viewOptions.pages.labs.enabled
+      ? [{ label: 'Networking LABs', href: '/labs', key: 'networking-labs' }]
+      : []),
   ];
 
   const showStudiesMenu = viewOptions.nav.showStudies && studySubItems.length > 0;
@@ -64,30 +74,42 @@ export function Header() {
   const normalizedPath = currentPath.replace(/\/+$/, '') || '/';
   const isHomeActive = normalizedPath === '/';
   const isStudiesActive =
-    normalizedPath.startsWith('/projects') || normalizedPath.startsWith('/blog');
+    normalizedPath.startsWith('/projects') ||
+    normalizedPath.startsWith('/blog') ||
+    normalizedPath.startsWith('/labs');
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     setMobileOpen(false);
     setStudiesOpen(false);
+    if (href === '/resume') {
+      openContactMailModal();
+      return;
+    }
     navigate(href);
   };
 
   const navLinkClass = (active: boolean) =>
-    `text-sm font-medium whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
+    `text-[13px] lg:text-sm font-medium whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
       active
         ? 'text-[#131A24] dark:text-white border-b-2 border-[#B06F42] dark:border-[#DC9666]'
         : 'text-[#4D4740] dark:text-slate-300 hover:text-[#131A24] dark:hover:text-white'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#EAE0D5] dark:border-slate-800 bg-[#FAF7F2]/95 dark:bg-[#0B1120]/95 backdrop-blur-sm no-print">
+    <header
+      className={`sticky top-0 z-40 bg-[#FAF7F2]/95 dark:bg-[#0B1120]/95 backdrop-blur-sm no-print ${
+        isHomeActive
+          ? 'border-b border-[#EAE0D5]/60 dark:border-slate-800/70'
+          : 'border-b border-[#EAE0D5] dark:border-slate-800'
+      }`}
+    >
       {noticeBanner && (
-        <div className="bg-[#131A24] dark:bg-[#B06F42] text-[#FAF7F2] text-xs font-medium px-4 py-1.5 text-center">
+        <div className="border-b border-[#EAE0D5] dark:border-slate-800 bg-[#F3ECE2] dark:bg-slate-900 text-[#433E38] dark:text-slate-200 text-xs font-medium px-4 py-1.5 text-center">
           {noticeBanner}
         </div>
       )}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 lg:gap-6">
         {/* Zone 1: Single-line Brand Wordmark / Editorial Monogram */}
         <a
           href="/"
@@ -114,7 +136,7 @@ export function Header() {
         </a>
 
         {/* Zone 2: Concise single-line navigation links + Technical Knowledge Studies dropdown */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-5 lg:gap-7">
+        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-5 xl:gap-7">
           <a
             href="/"
             onClick={(e) => handleLinkClick(e, '/')}
@@ -140,7 +162,7 @@ export function Header() {
                 aria-expanded={studiesOpen}
                 aria-haspopup="menu"
                 onClick={() => setStudiesOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1 pb-0.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex items-center gap-1 pb-0.5 text-[13px] lg:text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   isStudiesActive
                     ? 'text-[#131A24] dark:text-white border-b-2 border-[#B06F42] dark:border-[#DC9666]'
                     : 'text-[#4D4740] dark:text-slate-300 hover:text-[#131A24] dark:hover:text-white'
@@ -157,7 +179,7 @@ export function Header() {
                 <div
                   role="menu"
                   aria-label="Technical Knowledge Studies suboptions"
-                  className="absolute left-0 mt-2.5 w-60 rounded-xl border border-[#EAE0D5] dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 shadow-lg z-50"
+                  className="absolute left-0 mt-2.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-[#EAE0D5] dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 shadow-lg z-50"
                 >
                   {studySubItems.map((sub) => {
                     const active = normalizedPath.startsWith(sub.href);
@@ -208,7 +230,7 @@ export function Header() {
               onClick={(e) => handleLinkClick(e, '/contact')}
               className={navLinkClass(normalizedPath.startsWith('/contact'))}
             >
-              Contact
+              Get in touch
             </a>
           )}
         </nav>
@@ -220,7 +242,7 @@ export function Header() {
               type="button"
               onClick={handleCvDownload}
               disabled={downloading}
-              className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-full bg-[#131A24] text-[#FAF7F2] hover:bg-[#232E3F] dark:bg-[#B06F42] dark:text-white dark:hover:bg-[#9B5E34] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B06F42] disabled:opacity-60"
+              className="hidden sm:inline-flex items-center gap-2 px-3.5 lg:px-5 py-2 lg:py-2.5 text-xs font-semibold rounded-full bg-[#131A24] text-[#FAF7F2] hover:bg-[#232E3F] dark:bg-[#B06F42] dark:text-white dark:hover:bg-[#9B5E34] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B06F42] disabled:opacity-60"
             >
               <span>{downloading ? 'Preparing CV...' : settings.heroPrimaryCtaLabel || 'Download CV'}</span>
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -232,16 +254,16 @@ export function Header() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#DFD4C6] dark:border-slate-800 text-[#131A24] dark:text-slate-200 hover:bg-[#F3ECE2] dark:hover:bg-slate-800"
+            className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#DFD4C6] dark:border-slate-800 text-[#131A24] dark:text-slate-200 hover:bg-[#F3ECE2] dark:hover:bg-slate-800"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile & Tablet Navigation Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#EAE0D5] dark:border-slate-800 bg-[#FAF7F2] dark:bg-[#0B1120] px-4 py-4 space-y-1.5">
+        <div className="lg:hidden border-t border-[#EAE0D5] dark:border-slate-800 bg-[#FAF7F2] dark:bg-[#0B1120] px-4 sm:px-6 py-4 space-y-1.5">
           <a
             href="/"
             onClick={(e) => handleLinkClick(e, '/')}
@@ -317,7 +339,7 @@ export function Header() {
               onClick={(e) => handleLinkClick(e, '/contact')}
               className="block py-2.5 px-3 rounded-lg text-sm font-medium text-[#131A24] dark:text-slate-200 hover:bg-[#F1E9DD] dark:hover:bg-slate-800"
             >
-              Contact
+              Get in touch
             </a>
           )}
 

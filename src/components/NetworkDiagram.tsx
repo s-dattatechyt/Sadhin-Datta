@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 type DiagramKind = 'bgp-core' | 'gpon-olt' | 'mikrotik-edge' | 'monitoring-stack' | 'security-dmz';
 
@@ -107,25 +107,30 @@ export function NetworkDiagram({
 }) {
   const spec = DIAGRAMS[kind] || DIAGRAMS['bgp-core'];
   const [selectedId, setSelectedId] = useState<string>(spec.nodes[0]?.id || '');
+
+  useEffect(() => {
+    setSelectedId(spec.nodes[0]?.id || '');
+  }, [kind, spec.nodes]);
+
   const selectedNode = spec.nodes.find((n) => n.id === selectedId) || spec.nodes[0];
 
   const nodeMap = new Map(spec.nodes.map((n) => [n.id, n]));
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+    <div className="rounded-2xl border border-[#EAE0D5] dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#EAE0D5] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{spec.title}</p>
+          <p className="text-xs font-semibold text-[#131A24] dark:text-slate-100">{spec.title}</p>
           {!compact && (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{spec.subtitle}</p>
+            <p className="text-[11px] text-[#6B5E53] dark:text-slate-400">{spec.subtitle}</p>
           )}
         </div>
-        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+        <span className="text-[11px] font-mono text-[#B06F42] dark:text-[#DC9666] shrink-0">
           Interactive Node View
         </span>
       </div>
 
-      <div className="p-3 bg-slate-50 dark:bg-slate-950/60">
+      <div className="p-3 bg-[#FAF7F2] dark:bg-slate-950/60">
         <svg
           viewBox="0 0 480 295"
           className="w-full h-auto"
@@ -139,7 +144,7 @@ export function NetworkDiagram({
                 d="M 24 0 L 0 0 0 24"
                 fill="none"
                 stroke="currentColor"
-                className="text-slate-200/70 dark:text-slate-800/70"
+                className="text-[#E6DACB]/75 dark:text-slate-800/70"
                 strokeWidth="0.6"
               />
             </pattern>
@@ -161,7 +166,7 @@ export function NetworkDiagram({
                   x2={to.x}
                   y2={to.y}
                   stroke="currentColor"
-                  className="text-slate-300 dark:text-slate-700"
+                  className="text-[#C8B9A6] dark:text-slate-700"
                   strokeWidth="1.75"
                   strokeDasharray="4 3"
                 />
@@ -171,14 +176,14 @@ export function NetworkDiagram({
                   width="68"
                   height="16"
                   rx="3"
-                  className="fill-white dark:fill-slate-900 stroke-slate-200 dark:stroke-slate-700"
+                  className="fill-white dark:fill-slate-900 stroke-[#DFD2C3] dark:stroke-slate-700"
                   strokeWidth="0.75"
                 />
                 <text
                   x={midX}
                   y={midY + 2}
                   textAnchor="middle"
-                  className="fill-slate-600 dark:fill-slate-300 text-[9px] font-mono"
+                  className="fill-[#4D4740] dark:fill-slate-300 text-[9px] font-mono"
                 >
                   {linkLabel}
                 </text>
@@ -213,8 +218,8 @@ export function NetworkDiagram({
                   rx="8"
                   className={
                     active
-                      ? 'fill-blue-600 stroke-blue-500'
-                      : 'fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700 hover:stroke-blue-500'
+                      ? 'fill-[#131A24] stroke-[#B06F42] dark:fill-[#B06F42] dark:stroke-[#DC9666]'
+                      : 'fill-white dark:fill-slate-900 stroke-[#D6C7B7] dark:stroke-slate-700 hover:stroke-[#B06F42]'
                   }
                   strokeWidth={active ? '1.75' : '1.2'}
                 />
@@ -224,8 +229,8 @@ export function NetworkDiagram({
                   textAnchor="middle"
                   className={
                     active
-                      ? 'fill-white text-[11px] font-semibold'
-                      : 'fill-slate-900 dark:fill-slate-100 text-[11px] font-semibold'
+                      ? 'fill-[#FAF7F2] text-[11px] font-semibold'
+                      : 'fill-[#131A24] dark:fill-slate-100 text-[11px] font-semibold'
                   }
                 >
                   {node.label}
@@ -236,8 +241,8 @@ export function NetworkDiagram({
                   textAnchor="middle"
                   className={
                     active
-                      ? 'fill-blue-100 text-[9.5px] font-mono'
-                      : 'fill-slate-500 dark:fill-slate-400 text-[9.5px] font-mono'
+                      ? 'fill-[#EBD8C3] dark:fill-[#FAF7F2] text-[9.5px] font-mono'
+                      : 'fill-[#6B5E53] dark:fill-slate-400 text-[9.5px] font-mono'
                   }
                 >
                   {node.role}
@@ -249,11 +254,11 @@ export function NetworkDiagram({
       </div>
 
       {selectedNode && (
-        <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-semibold text-slate-900 dark:text-slate-100">
+        <div className="px-4 py-2.5 border-t border-[#EAE0D5] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-[#131A24] dark:text-slate-100">
             {selectedNode.label}
           </span>
-          <span className="font-mono text-slate-600 dark:text-slate-300">
+          <span className="font-mono text-[#4D4740] dark:text-slate-300">
             {selectedNode.detail}
           </span>
         </div>

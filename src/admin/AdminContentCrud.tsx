@@ -5,6 +5,7 @@ import type {
   AchievementItem,
   BlogPost,
   CertificationItem,
+  CourseItem,
   EducationItem,
   ExperienceItem,
   GalleryItem,
@@ -14,18 +15,23 @@ import type {
   TestimonialItem,
 } from '../types/portfolio';
 import {
+  BLOG_CATEGORY_OPTIONS,
   calculateReadingTime,
+  formatSkillProgressValue,
+  parseSkillProgress,
+  PROJECT_CATEGORY_OPTIONS,
+  type SkillBarColor,
   slugify,
   validateSanitizedConfig,
 } from '../utils/portfolioLogic';
 import { deleteEntityDoc, saveEntityDoc, uploadFileAuthenticated } from './adminService';
-import { HighlightSampleText } from '../components/HighlightSampleText';
 
 export type CrudDomain =
   | 'projects'
   | 'experience'
   | 'skills'
   | 'certifications'
+  | 'courses'
   | 'education'
   | 'achievements'
   | 'blog'
@@ -36,27 +42,17 @@ const SKILL_CATEGORIES = [
   'Capability Domain',
   'My Skills',
   'Routing & Switching',
-  'ISP Network Operations',
+  'VLANs & Subnetting',
   'MikroTik & RouterOS',
-  'GPON / EPON / OLT Technologies',
-  'Network Monitoring & Troubleshooting',
-  'BGP / OSPF / Static Routing',
-  'Network Security',
+  'ISP Network Operations',
+  'GPON / OLT Access',
+  'Network Monitoring & Triage',
   'Linux & System Administration',
   'Network Documentation',
   'Tools & Platforms',
 ];
 
-const PROJECT_CATEGORIES = [
-  'ISP Infrastructure',
-  'MikroTik Configuration',
-  'BGP & Routing',
-  'OLT / ONU Management',
-  'Network Monitoring',
-  'Network Security',
-  'Troubleshooting',
-  'Home Lab & Virtualization',
-];
+const PROJECT_CATEGORIES: string[] = [...PROJECT_CATEGORY_OPTIONS];
 
 const GALLERY_CATEGORIES = [
   'Core & POP Infrastructure',
@@ -72,6 +68,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
     experiences,
     skills,
     certifications,
+    courses,
     education,
     achievements,
     blogPosts,
@@ -88,8 +85,8 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
 
   // Generic state forms per domain
   const [projForm, setProjForm] = useState<Partial<ProjectItem>>({
-    category: 'BGP & Routing',
-    diagramType: 'bgp-core',
+    category: 'VLAN & Switching',
+    diagramType: 'mikrotik-edge',
     featured: false,
     isPublished: true,
     isSample: false,
@@ -109,7 +106,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
   });
 
   const [skillForm, setSkillForm] = useState<Partial<SkillItem>>({
-    category: 'Routing & Switching',
+    category: 'Capability Domain',
     proficiency: 'Production Experience',
     isSample: false,
     order: skills.length + 1,
@@ -120,6 +117,11 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
     skillsCovered: [],
     isSample: false,
     order: certifications.length + 1,
+  });
+
+  const [courseForm, setCourseForm] = useState<Partial<CourseItem>>({
+    isSample: false,
+    order: courses.length + 1,
   });
 
   const [eduForm, setEduForm] = useState<Partial<EducationItem>>({
@@ -134,7 +136,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
   });
 
   const [blogForm, setBlogForm] = useState<Partial<BlogPost>>({
-    category: 'BGP & Routing',
+    category: 'Foundations & IP',
     tags: [],
     codeLanguage: 'routeros',
     featured: false,
@@ -158,8 +160,8 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
   const resetForms = () => {
     setEditingId(null);
     setProjForm({
-      category: 'BGP & Routing',
-      diagramType: 'bgp-core',
+      category: 'VLAN & Switching',
+      diagramType: 'mikrotik-edge',
       featured: false,
       isPublished: true,
       isSample: false,
@@ -170,12 +172,13 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
       order: projects.length + 1,
     });
     setExpForm({ isCurrent: false, responsibilities: [], contributions: [], achievements: [], order: experiences.length + 1 });
-    setSkillForm({ category: 'Routing & Switching', proficiency: 'Production Experience', isSample: false, order: skills.length + 1 });
+    setSkillForm({ category: 'Capability Domain', proficiency: 'Production Experience', isSample: false, order: skills.length + 1 });
     setCertForm({ kind: 'certification', skillsCovered: [], isSample: false, order: certifications.length + 1 });
+    setCourseForm({ isSample: false, order: courses.length + 1 });
     setEduForm({ coursework: [], order: education.length + 1 });
     setAchForm({ category: 'Achievement', isSample: false, order: achievements.length + 1 });
     setBlogForm({
-      category: 'BGP & Routing',
+      category: 'Foundations & IP',
       tags: [],
       codeLanguage: 'routeros',
       featured: false,
@@ -247,12 +250,12 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           id,
           slug,
           title: (projForm.title || '').trim(),
-          category: projForm.category || 'BGP & Routing',
+          category: projForm.category || 'VLAN & Switching',
           overview: (projForm.overview || '').trim(),
           problemStatement: projForm.problemStatement || '',
           objectives: projForm.objectives || [],
           architectureSummary: projForm.architectureSummary || '',
-          diagramType: projForm.diagramType || 'bgp-core',
+          diagramType: projForm.diagramType || 'mikrotik-edge',
           coverImageUrl: projForm.coverImageUrl || '',
           technologies: projForm.technologies || [],
           implementationSteps: projForm.implementationSteps || [],
@@ -263,7 +266,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           docsUrl: projForm.docsUrl || '',
           featured: Boolean(projForm.featured),
           isPublished: projForm.isPublished !== false,
-          isSample: Boolean(projForm.isSample),
+          isSample: false,
           order: Number(projForm.order) || 1,
         };
         await saveEntityDoc('projects', id, payload, `Saved project ${payload.title}`);
@@ -283,20 +286,30 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           contributions: expForm.contributions || [],
           achievements: expForm.achievements || [],
           order: Number(expForm.order) || 1,
-          isSample: Boolean(expForm.isSample),
+          isSample: false,
         };
         await saveEntityDoc('experiences', id, payload, `Saved experience ${payload.role} at ${payload.company}`);
       } else if (domain === 'skills') {
         const id = editingId || `sk_${Date.now()}`;
+        const category = skillForm.category || 'Capability Domain';
+        let tools = (skillForm.tools || '').trim();
+        if (category === 'My Skills') {
+          const parsed = parseSkillProgress({
+            category: 'My Skills',
+            tools,
+            description: skillForm.description || '',
+          });
+          tools = formatSkillProgressValue(parsed?.percentage ?? 75, parsed?.color ?? 'blue');
+        }
         const payload = {
           id,
           name: (skillForm.name || '').trim(),
-          category: skillForm.category || 'Routing & Switching',
+          category,
           proficiency: (skillForm.proficiency || 'Production Experience') as SkillProficiency,
           description: (skillForm.description || '').trim(),
-          tools: skillForm.tools || '',
+          tools,
           order: Number(skillForm.order) || 1,
-          isSample: Boolean(skillForm.isSample),
+          isSample: false,
         };
         await saveEntityDoc('skills', id, payload, `Saved skill ${payload.name}`);
       } else if (domain === 'certifications') {
@@ -313,9 +326,23 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           certificateAssetUrl: certForm.certificateAssetUrl || '',
           skillsCovered: certForm.skillsCovered || [],
           order: Number(certForm.order) || 1,
-          isSample: Boolean(certForm.isSample),
+          isSample: false,
         };
         await saveEntityDoc('certifications', id, payload, `Saved credential ${payload.name}`);
+      } else if (domain === 'courses') {
+        const id = editingId || `course_${Date.now()}`;
+        const payload = {
+          id,
+          title: (courseForm.title || '').trim(),
+          provider: (courseForm.provider || '').trim(),
+          period: (courseForm.period || '').trim(),
+          credentialId: (courseForm.credentialId || '').trim(),
+          description: (courseForm.description || '').trim(),
+          verificationUrl: (courseForm.verificationUrl || '').trim(),
+          order: Number(courseForm.order) || 1,
+          isSample: false,
+        };
+        await saveEntityDoc('courses', id, payload, `Saved course ${payload.title}`);
       } else if (domain === 'education') {
         const id = editingId || `edu_${Date.now()}`;
         const payload = {
@@ -327,7 +354,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           coursework: eduForm.coursework || [],
           academicProjects: eduForm.academicProjects || '',
           order: Number(eduForm.order) || 1,
-          isSample: Boolean(eduForm.isSample),
+          isSample: false,
         };
         await saveEntityDoc('education', id, payload, `Saved education ${payload.degree}`);
       } else if (domain === 'achievements') {
@@ -341,7 +368,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           description: achForm.description || '',
           linkUrl: achForm.linkUrl || '',
           order: Number(achForm.order) || 1,
-          isSample: Boolean(achForm.isSample),
+          isSample: false,
         };
         await saveEntityDoc('achievements', id, payload, `Saved achievement ${payload.title}`);
       } else if (domain === 'blog') {
@@ -353,7 +380,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           title: (blogForm.title || '').trim(),
           excerpt: (blogForm.excerpt || '').trim(),
           content,
-          category: (blogForm.category || 'BGP & Routing').trim(),
+          category: (blogForm.category || 'Foundations & IP').trim(),
           tags: blogForm.tags || [],
           coverImageUrl: blogForm.coverImageUrl || '',
           codeSnippet: blogForm.codeSnippet || '',
@@ -361,7 +388,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           readingTimeMinutes: calculateReadingTime(content),
           featured: Boolean(blogForm.featured),
           isPublished: blogForm.isPublished !== false,
-          isSample: Boolean(blogForm.isSample),
+          isSample: false,
           seoTitle: blogForm.seoTitle || '',
           seoDescription: blogForm.seoDescription || '',
           publishedAt: blogForm.publishedAt || new Date().toISOString().slice(0, 10),
@@ -376,7 +403,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
           caption: (galleryForm.caption || '').trim(),
           imageUrl: (galleryForm.imageUrl || '').trim(),
           isPublished: galleryForm.isPublished !== false,
-          isSample: Boolean(galleryForm.isSample),
+          isSample: false,
           order: Number(galleryForm.order) || 1,
         };
         await saveEntityDoc('gallery_items', id, payload, `Saved gallery photo ${payload.title}`);
@@ -426,8 +453,9 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
   const domainLabelMap: Record<CrudDomain, string> = {
     projects: 'Projects & Technical Case Studies',
     experience: 'Professional Experience & Company',
-    skills: 'Technical Capabilities',
-    certifications: 'Certifications & Training',
+    skills: 'Capabilities & My Skills',
+    certifications: 'Professional Certifications',
+    courses: 'Professional Courses',
     education: 'Education',
     achievements: 'Achievements & Community',
     blog: 'Knowledge Hub (Articles)',
@@ -482,41 +510,47 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={160}
               placeholder="Project Title *"
               value={projForm.title || ''}
               onChange={(e) => setProjForm({ ...projForm, title: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
             <select
-              value={projForm.category || 'BGP & Routing'}
+              value={projForm.category || 'VLAN & Switching'}
               onChange={(e) => setProjForm({ ...projForm, category: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             >
+              {projForm.category && !PROJECT_CATEGORIES.includes(projForm.category) && (
+                <option value={projForm.category}>{projForm.category}</option>
+              )}
               {PROJECT_CATEGORIES.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
             <input
               type="text"
+              maxLength={140}
               placeholder="URL Slug (auto-generated if blank)"
               value={projForm.slug || ''}
               onChange={(e) => setProjForm({ ...projForm, slug: e.target.value })}
               className="px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
             <select
-              value={projForm.diagramType || 'bgp-core'}
+              value={projForm.diagramType || 'mikrotik-edge'}
               onChange={(e) => setProjForm({ ...projForm, diagramType: e.target.value as ProjectItem['diagramType'] })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             >
-              <option value="bgp-core">Diagram: Dual-Homed BGP Core</option>
-              <option value="gpon-olt">Diagram: GPON OLT Access</option>
-              <option value="mikrotik-edge">Diagram: MikroTik BRAS</option>
-              <option value="monitoring-stack">Diagram: POP Telemetry Stack</option>
-              <option value="security-dmz">Diagram: Edge CoPP &amp; RTBH</option>
+              <option value="mikrotik-edge">Diagram: MikroTik Router &amp; Dual-WAN</option>
+              <option value="gpon-olt">Diagram: GPON OLT Access &amp; VLANs</option>
+              <option value="bgp-core">Diagram: Campus Routing &amp; Failover</option>
+              <option value="monitoring-stack">Diagram: LibreNMS &amp; SNMP Monitoring</option>
+              <option value="security-dmz">Diagram: Edge Firewall &amp; DMZ</option>
             </select>
             <textarea
               required
               rows={2}
+              maxLength={800}
               placeholder="Overview *"
               value={projForm.overview || ''}
               onChange={(e) => setProjForm({ ...projForm, overview: e.target.value })}
@@ -524,6 +558,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <textarea
               rows={2}
+              maxLength={2000}
               placeholder="Problem Statement"
               value={projForm.problemStatement || ''}
               onChange={(e) => setProjForm({ ...projForm, problemStatement: e.target.value })}
@@ -531,6 +566,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <textarea
               rows={2}
+              maxLength={2000}
               placeholder="Architecture Summary"
               value={projForm.architectureSummary || ''}
               onChange={(e) => setProjForm({ ...projForm, architectureSummary: e.target.value })}
@@ -538,13 +574,14 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
-              placeholder="Technologies (comma-separated: BGP, MikroTik, FRR)"
+              placeholder="Technologies (comma-separated: VLANs, MikroTik, OSPF)"
               value={(projForm.technologies || []).join(', ')}
               onChange={(e) => setProjForm({ ...projForm, technologies: splitCsv(e.target.value) })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
             <input
               type="text"
+              maxLength={500}
               placeholder="Cover Image URL (or upload in Media Library)"
               value={projForm.coverImageUrl || ''}
               onChange={(e) => setProjForm({ ...projForm, coverImageUrl: e.target.value })}
@@ -584,6 +621,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <textarea
               rows={2}
+              maxLength={2500}
               placeholder="Troubleshooting Process"
               value={projForm.troubleshooting || ''}
               onChange={(e) => setProjForm({ ...projForm, troubleshooting: e.target.value })}
@@ -591,6 +629,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <textarea
               rows={2}
+              maxLength={2500}
               placeholder="Results & Lessons Learned"
               value={projForm.resultsAndLessons || ''}
               onChange={(e) => setProjForm({ ...projForm, resultsAndLessons: e.target.value })}
@@ -598,6 +637,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="url"
+              maxLength={400}
               placeholder="GitHub / Repository URL"
               value={projForm.repoUrl || ''}
               onChange={(e) => setProjForm({ ...projForm, repoUrl: e.target.value })}
@@ -605,6 +645,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="url"
+              maxLength={400}
               placeholder="Documentation URL"
               value={projForm.docsUrl || ''}
               onChange={(e) => setProjForm({ ...projForm, docsUrl: e.target.value })}
@@ -628,12 +669,15 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                 <span>Published</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span>Order:</span>
                 <input
-                  type="checkbox"
-                  checked={Boolean(projForm.isSample)}
-                  onChange={(e) => setProjForm({ ...projForm, isSample: e.target.checked })}
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={projForm.order ?? 1}
+                  onChange={(e) => setProjForm({ ...projForm, order: Number(e.target.value) })}
+                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
-                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
               </label>
             </div>
           </div>
@@ -644,6 +688,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={120}
               placeholder="Company Name *"
               value={expForm.company || ''}
               onChange={(e) => setExpForm({ ...expForm, company: e.target.value })}
@@ -652,6 +697,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={120}
               placeholder="Job Title *"
               value={expForm.role || ''}
               onChange={(e) => setExpForm({ ...expForm, role: e.target.value })}
@@ -660,6 +706,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={40}
               placeholder="Start Date (e.g. 2024-01) *"
               value={expForm.startDate || ''}
               onChange={(e) => setExpForm({ ...expForm, startDate: e.target.value })}
@@ -667,6 +714,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={40}
               disabled={Boolean(expForm.isCurrent)}
               placeholder="End Date (leave blank if current)"
               value={expForm.isCurrent ? 'Present' : expForm.endDate || ''}
@@ -675,6 +723,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={60}
               placeholder="Employment Type (Full-Time, Contract)"
               value={expForm.employmentType || ''}
               onChange={(e) => setExpForm({ ...expForm, employmentType: e.target.value })}
@@ -682,6 +731,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={120}
               placeholder="Location"
               value={expForm.location || ''}
               onChange={(e) => setExpForm({ ...expForm, location: e.target.value })}
@@ -689,7 +739,8 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
-              placeholder="Technical Environment (e.g. MikroTik CCR, Cisco, OLT)"
+              maxLength={400}
+              placeholder="Technical Environment (e.g. MikroTik RouterOS, Cisco IOS, GPON OLT)"
               value={expForm.environment || ''}
               onChange={(e) => setExpForm({ ...expForm, environment: e.target.value })}
               className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -715,14 +766,27 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               onChange={(e) => setExpForm({ ...expForm, achievements: splitLines(e.target.value) })}
               className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
-            <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(expForm.isCurrent)}
-                onChange={(e) => setExpForm({ ...expForm, isCurrent: e.target.checked })}
-              />
-              <span>Current Role</span>
-            </label>
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(expForm.isCurrent)}
+                  onChange={(e) => setExpForm({ ...expForm, isCurrent: e.target.checked })}
+                />
+                <span>Current Role</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span>Order:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={expForm.order ?? 1}
+                  onChange={(e) => setExpForm({ ...expForm, order: Number(e.target.value) })}
+                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </label>
+            </div>
           </div>
         )}
 
@@ -731,16 +795,41 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
-              placeholder="Skill or Capability Name (e.g. Networking or Routing) *"
+              maxLength={100}
+              placeholder="Skill or Capability Name (e.g. Routing & Switching or Subnetting) *"
               value={skillForm.name || ''}
               onChange={(e) => setSkillForm({ ...skillForm, name: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
             <select
               value={skillForm.category || SKILL_CATEGORIES[0]}
-              onChange={(e) => setSkillForm({ ...skillForm, category: e.target.value })}
+              onChange={(e) => {
+                const nextCat = e.target.value;
+                if (nextCat === 'My Skills') {
+                  const parsed = parseSkillProgress({
+                    category: 'My Skills',
+                    tools: skillForm.tools || '',
+                    description: skillForm.description || '',
+                  });
+                  setSkillForm({
+                    ...skillForm,
+                    category: nextCat,
+                    tools: formatSkillProgressValue(parsed?.percentage ?? 75, parsed?.color ?? 'blue'),
+                  });
+                } else {
+                  const wasProgress = /^\d{1,3}\s*%\s*\|\s*[a-z]+$/i.test((skillForm.tools || '').trim());
+                  setSkillForm({
+                    ...skillForm,
+                    category: nextCat,
+                    tools: wasProgress ? '' : skillForm.tools || '',
+                  });
+                }
+              }}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             >
+              {skillForm.category && !SKILL_CATEGORIES.includes(skillForm.category) && (
+                <option value={skillForm.category}>{skillForm.category}</option>
+              )}
               {SKILL_CATEGORIES.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
@@ -754,42 +843,106 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               <option value="Operational Proficiency">Operational Proficiency</option>
               <option value="Lab & Deployment">Lab &amp; Deployment</option>
             </select>
-            <input
-              type="text"
-              placeholder='Tags (Cisco IOS, VLANs) or Bar ("90% | blue")'
-              value={skillForm.tools || ''}
-              onChange={(e) => setSkillForm({ ...skillForm, tools: e.target.value })}
-              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            />
-            <textarea
-              required
-              rows={2}
-              placeholder="Practical experience description *"
-              value={skillForm.description || ''}
-              onChange={(e) => setSkillForm({ ...skillForm, description: e.target.value })}
-              className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            />
-            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
+            <div className="flex items-center gap-3 text-xs">
               <label className="inline-flex items-center gap-2 cursor-pointer">
-                <span>Order:</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-300">Display Order:</span>
                 <input
                   type="number"
                   min={1}
                   max={500}
                   value={skillForm.order ?? 1}
                   onChange={(e) => setSkillForm({ ...skillForm, order: Number(e.target.value) })}
-                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-24 px-2.5 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
-              </label>
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(skillForm.isSample)}
-                  onChange={(e) => setSkillForm({ ...skillForm, isSample: e.target.checked })}
-                />
-                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
               </label>
             </div>
+            {skillForm.category === 'My Skills' ? (
+              (() => {
+                const parsed = parseSkillProgress({
+                  category: 'My Skills',
+                  tools: skillForm.tools || '',
+                  description: skillForm.description || '',
+                }) || { percentage: 75, color: 'blue' as SkillBarColor };
+                return (
+                  <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5">
+                    <div>
+                      <label className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        <span>Skill Proficiency Bar (%)</span>
+                        <span className="font-mono text-blue-600 dark:text-blue-400">{parsed.percentage}%</span>
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={parsed.percentage}
+                          onChange={(e) =>
+                            setSkillForm({
+                              ...skillForm,
+                              tools: formatSkillProgressValue(Number(e.target.value), parsed.color),
+                            })
+                          }
+                          className="flex-1 accent-blue-600"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={parsed.percentage}
+                          onChange={(e) =>
+                            setSkillForm({
+                              ...skillForm,
+                              tools: formatSkillProgressValue(Number(e.target.value), parsed.color),
+                            })
+                          }
+                          className="w-16 px-2 py-1 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Progress Bar Color
+                      </label>
+                      <select
+                        value={parsed.color}
+                        onChange={(e) =>
+                          setSkillForm({
+                            ...skillForm,
+                            tools: formatSkillProgressValue(parsed.percentage, e.target.value as SkillBarColor),
+                          })
+                        }
+                        className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 capitalize"
+                      >
+                        <option value="blue">Blue</option>
+                        <option value="green">Green</option>
+                        <option value="yellow">Amber / Yellow</option>
+                        <option value="indigo">Indigo</option>
+                        <option value="purple">Purple</option>
+                        <option value="red">Coral / Red</option>
+                      </select>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <input
+                type="text"
+                maxLength={200}
+                placeholder="Tools & Protocol Tags (comma-separated: Cisco IOS, VLANs, Subnetting)"
+                value={skillForm.tools || ''}
+                onChange={(e) => setSkillForm({ ...skillForm, tools: e.target.value })}
+                className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            )}
+            <textarea
+              required
+              rows={2}
+              maxLength={400}
+              placeholder="Practical experience description *"
+              value={skillForm.description || ''}
+              onChange={(e) => setSkillForm({ ...skillForm, description: e.target.value })}
+              className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
           </div>
         )}
 
@@ -806,6 +959,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={140}
               placeholder="Name (e.g. MTCNA — MikroTik Certified Network Associate) *"
               value={certForm.name || ''}
               onChange={(e) => setCertForm({ ...certForm, name: e.target.value })}
@@ -814,6 +968,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={120}
               placeholder="Issuing Organization *"
               value={certForm.issuer || ''}
               onChange={(e) => setCertForm({ ...certForm, issuer: e.target.value })}
@@ -822,6 +977,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={40}
               placeholder="Issue Date (e.g. 2025) *"
               value={certForm.issueDate || ''}
               onChange={(e) => setCertForm({ ...certForm, issueDate: e.target.value })}
@@ -829,6 +985,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={100}
               placeholder="Credential ID"
               value={certForm.credentialId || ''}
               onChange={(e) => setCertForm({ ...certForm, credentialId: e.target.value })}
@@ -836,6 +993,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="url"
+              maxLength={400}
               placeholder="Verification URL"
               value={certForm.verificationUrl || ''}
               onChange={(e) => setCertForm({ ...certForm, verificationUrl: e.target.value })}
@@ -843,6 +1001,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={500}
               placeholder="Badge / Logo Image URL (optional)"
               value={certForm.certificateAssetUrl || ''}
               onChange={(e) => setCertForm({ ...certForm, certificateAssetUrl: e.target.value })}
@@ -867,13 +1026,75 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                   className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </label>
+            </div>
+          </div>
+        )}
+
+        {domain === 'courses' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input
+              type="text"
+              required
+              maxLength={160}
+              placeholder="Course Title (e.g. Aspire Leaders Program) *"
+              value={courseForm.title || ''}
+              onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <input
+              type="text"
+              required
+              maxLength={120}
+              placeholder="Provider / Institute (e.g. MikroTik, APNIC) *"
+              value={courseForm.provider || ''}
+              onChange={(e) => setCourseForm({ ...courseForm, provider: e.target.value })}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <input
+              type="text"
+              required
+              maxLength={60}
+              placeholder="Period (e.g. 11/2025 – Present) *"
+              value={courseForm.period || ''}
+              onChange={(e) => setCourseForm({ ...courseForm, period: e.target.value })}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <input
+              type="text"
+              maxLength={100}
+              placeholder="Credential / Certificate ID (optional)"
+              value={courseForm.credentialId || ''}
+              onChange={(e) => setCourseForm({ ...courseForm, credentialId: e.target.value })}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <input
+              type="url"
+              maxLength={400}
+              placeholder="Verification / Course URL (optional)"
+              value={courseForm.verificationUrl || ''}
+              onChange={(e) => setCourseForm({ ...courseForm, verificationUrl: e.target.value })}
+              className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <textarea
+              required
+              rows={3}
+              maxLength={1000}
+              placeholder="Course Details & Practical Outcomes *"
+              value={courseForm.description || ''}
+              onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
+              className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
               <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span>Order:</span>
                 <input
-                  type="checkbox"
-                  checked={Boolean(certForm.isSample)}
-                  onChange={(e) => setCertForm({ ...certForm, isSample: e.target.checked })}
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={courseForm.order ?? 1}
+                  onChange={(e) => setCourseForm({ ...courseForm, order: Number(e.target.value) })}
+                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
-                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
               </label>
             </div>
           </div>
@@ -884,6 +1105,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={140}
               placeholder="Institution *"
               value={eduForm.institution || ''}
               onChange={(e) => setEduForm({ ...eduForm, institution: e.target.value })}
@@ -892,6 +1114,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={140}
               placeholder="Degree / Program *"
               value={eduForm.degree || ''}
               onChange={(e) => setEduForm({ ...eduForm, degree: e.target.value })}
@@ -899,6 +1122,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={120}
               placeholder="Department"
               value={eduForm.department || ''}
               onChange={(e) => setEduForm({ ...eduForm, department: e.target.value })}
@@ -907,6 +1131,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={60}
               placeholder="Study Period (e.g. 2018 - 2022) *"
               value={eduForm.period || ''}
               onChange={(e) => setEduForm({ ...eduForm, period: e.target.value })}
@@ -921,6 +1146,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <textarea
               rows={2}
+              maxLength={1000}
               placeholder="Academic Projects"
               value={eduForm.academicProjects || ''}
               onChange={(e) => setEduForm({ ...eduForm, academicProjects: e.target.value })}
@@ -934,6 +1160,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={160}
               placeholder="Title *"
               value={achForm.title || ''}
               onChange={(e) => setAchForm({ ...achForm, title: e.target.value })}
@@ -942,13 +1169,15 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
-              placeholder="Category (Workshop, Publication, Award) *"
+              maxLength={60}
+              placeholder="Category (Workshop, Milestone, Award) *"
               value={achForm.category || ''}
               onChange={(e) => setAchForm({ ...achForm, category: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
             <input
               type="text"
+              maxLength={120}
               placeholder="Organization"
               value={achForm.organization || ''}
               onChange={(e) => setAchForm({ ...achForm, organization: e.target.value })}
@@ -956,6 +1185,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={40}
               placeholder="Date (e.g. 2025)"
               value={achForm.date || ''}
               onChange={(e) => setAchForm({ ...achForm, date: e.target.value })}
@@ -963,6 +1193,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="url"
+              maxLength={400}
               placeholder="Reference / Documentation URL (optional)"
               value={achForm.linkUrl || ''}
               onChange={(e) => setAchForm({ ...achForm, linkUrl: e.target.value })}
@@ -970,19 +1201,12 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <textarea
               rows={2}
+              maxLength={1000}
               placeholder="Description"
               value={achForm.description || ''}
               onChange={(e) => setAchForm({ ...achForm, description: e.target.value })}
               className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
-            <label className="md:col-span-2 inline-flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(achForm.isSample)}
-                onChange={(e) => setAchForm({ ...achForm, isSample: e.target.checked })}
-              />
-              <span><HighlightSampleText text="Mark as Sample Entry" /></span>
-            </label>
           </div>
         )}
 
@@ -991,19 +1215,29 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={180}
               placeholder="Article Title *"
               value={blogForm.title || ''}
               onChange={(e) => setBlogForm({ ...blogForm, title: e.target.value })}
               className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
-            <input
-              type="text"
-              required
-              placeholder="Category (e.g. BGP & Routing, MikroTik RouterOS) *"
-              value={blogForm.category || ''}
-              onChange={(e) => setBlogForm({ ...blogForm, category: e.target.value })}
-              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            />
+            <div className="w-full">
+              <input
+                type="text"
+                required
+                maxLength={80}
+                list="blog-category-options"
+                placeholder="Category (e.g. Foundations & IP, Switching & VLANs) *"
+                value={blogForm.category || ''}
+                onChange={(e) => setBlogForm({ ...blogForm, category: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <datalist id="blog-category-options">
+                {BLOG_CATEGORY_OPTIONS.map((cat) => (
+                  <option key={cat} value={cat} />
+                ))}
+              </datalist>
+            </div>
             <input
               type="text"
               placeholder="Tags (comma-separated)"
@@ -1013,6 +1247,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <input
               type="text"
+              maxLength={40}
               placeholder="Publish Date (YYYY-MM-DD)"
               value={blogForm.publishedAt || ''}
               onChange={(e) => setBlogForm({ ...blogForm, publishedAt: e.target.value })}
@@ -1021,6 +1256,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <textarea
               required
               rows={2}
+              maxLength={400}
               placeholder="Short Excerpt *"
               value={blogForm.excerpt || ''}
               onChange={(e) => setBlogForm({ ...blogForm, excerpt: e.target.value })}
@@ -1029,6 +1265,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <textarea
               required
               rows={5}
+              maxLength={20000}
               placeholder="Full Article Body (separate paragraphs with blank line) *"
               value={blogForm.content || ''}
               onChange={(e) => setBlogForm({ ...blogForm, content: e.target.value })}
@@ -1036,6 +1273,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             />
             <textarea
               rows={3}
+              maxLength={5000}
               placeholder="Optional Sanitized Code / CLI Snippet"
               value={blogForm.codeSnippet || ''}
               onChange={(e) => setBlogForm({ ...blogForm, codeSnippet: e.target.value })}
@@ -1058,14 +1296,6 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                 />
                 <span>Published</span>
               </label>
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(blogForm.isSample)}
-                  onChange={(e) => setBlogForm({ ...blogForm, isSample: e.target.checked })}
-                />
-                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
-              </label>
             </div>
           </div>
         )}
@@ -1075,6 +1305,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={160}
               placeholder="Photo Title *"
               value={galleryForm.title || ''}
               onChange={(e) => setGalleryForm({ ...galleryForm, title: e.target.value })}
@@ -1093,6 +1324,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               <input
                 type="text"
                 required
+                maxLength={500}
                 placeholder="Image URL (paste path or upload photo) *"
                 value={galleryForm.imageUrl || ''}
                 onChange={(e) => setGalleryForm({ ...galleryForm, imageUrl: e.target.value })}
@@ -1112,6 +1344,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             </div>
             <textarea
               rows={2}
+              maxLength={600}
               placeholder="Photo Caption / Technical Context"
               value={galleryForm.caption || ''}
               onChange={(e) => setGalleryForm({ ...galleryForm, caption: e.target.value })}
@@ -1137,14 +1370,6 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                 />
                 <span>Published</span>
               </label>
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(galleryForm.isSample)}
-                  onChange={(e) => setGalleryForm({ ...galleryForm, isSample: e.target.checked })}
-                />
-                <span><HighlightSampleText text="Mark as Sample Entry" /></span>
-              </label>
             </div>
           </div>
         )}
@@ -1154,6 +1379,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={100}
               placeholder="Endorser Full Name *"
               value={testForm.authorName || ''}
               onChange={(e) => setTestForm({ ...testForm, authorName: e.target.value })}
@@ -1162,6 +1388,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={120}
               placeholder="Role / Title *"
               value={testForm.authorRole || ''}
               onChange={(e) => setTestForm({ ...testForm, authorRole: e.target.value })}
@@ -1170,6 +1397,7 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <input
               type="text"
               required
+              maxLength={120}
               placeholder="Organization *"
               value={testForm.organization || ''}
               onChange={(e) => setTestForm({ ...testForm, organization: e.target.value })}
@@ -1178,11 +1406,34 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             <textarea
               required
               rows={3}
+              minLength={10}
+              maxLength={1200}
               placeholder="Verified Endorsement Quote (min 10 chars) *"
               value={testForm.quote || ''}
               onChange={(e) => setTestForm({ ...testForm, quote: e.target.value })}
               className="md:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
+            <div className="md:col-span-2 flex flex-wrap items-center gap-6 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={testForm.isPublished !== false}
+                  onChange={(e) => setTestForm({ ...testForm, isPublished: e.target.checked })}
+                />
+                <span>Published</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span>Order:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={testForm.order ?? 1}
+                  onChange={(e) => setTestForm({ ...testForm, order: Number(e.target.value) })}
+                  className="w-20 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </label>
+            </div>
           </div>
         )}
 
@@ -1218,16 +1469,10 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               <div key={p.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    <HighlightSampleText text={p.title} />
+                    {p.title}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    <HighlightSampleText text={p.category} /> · {p.isPublished ? 'Published' : 'Draft'}
-                    {p.isSample ? (
-                      <>
-                        {' · '}
-                        <HighlightSampleText text="Sample" />
-                      </>
-                    ) : null}
+                    {p.category} · {p.isPublished ? 'Published' : 'Draft'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1259,16 +1504,10 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    <HighlightSampleText text={`${item.role} — ${item.company}`} />
+                    {item.role} — {item.company}
                   </p>
                   <p className="text-xs font-mono text-slate-500">
-                    {item.startDate} to {item.isCurrent ? 'Present' : item.endDate}
-                    {item.isSample ? (
-                      <>
-                        {' · '}
-                        <HighlightSampleText text="Sample" />
-                      </>
-                    ) : null}
+                    {item.startDate} to {item.isCurrent ? 'Present' : item.endDate || 'Completed'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1296,61 +1535,54 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
             ))}
 
           {domain === 'skills' &&
-            skills.map((item) => (
-              <div key={item.id} className="p-4 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    <HighlightSampleText text={item.name} />
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    <HighlightSampleText text={`${item.category} · ${item.proficiency}`} />
-                    {item.isSample ? (
-                      <>
-                        {' · '}
-                        <HighlightSampleText text="Sample" />
-                      </>
-                    ) : null}
-                  </p>
+            skills.map((item) => {
+              const progress = parseSkillProgress(item);
+              return (
+                <div key={item.id} className="p-4 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {item.category}
+                      {progress ? ` · ${progress.percentage}% (${progress.color})` : ''}
+                      {` · ${item.proficiency}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${item.name}`}
+                      onClick={() => {
+                        setEditingId(item.id);
+                        setSkillForm(item);
+                      }}
+                      className="p-2 rounded border border-slate-200 dark:border-slate-700"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${item.name}`}
+                      onClick={() => handleDelete('skills', item.id, item.name)}
+                      className="p-2 rounded border border-slate-200 dark:border-slate-700 text-red-600"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    aria-label={`Edit ${item.name}`}
-                    onClick={() => {
-                      setEditingId(item.id);
-                      setSkillForm(item);
-                    }}
-                    className="p-2 rounded border border-slate-200 dark:border-slate-700"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${item.name}`}
-                    onClick={() => handleDelete('skills', item.id, item.name)}
-                    className="p-2 rounded border border-slate-200 dark:border-slate-700 text-red-600"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
 
           {domain === 'certifications' &&
             certifications.map((item) => (
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    <HighlightSampleText text={item.name} />
+                    {item.name}
                   </p>
                   <p className="text-xs text-slate-500">
-                    <HighlightSampleText text={`${item.kind} · ${item.issuer}`} />
-                    {item.isSample ? (
-                      <>
-                        {' · '}
-                        <HighlightSampleText text="Sample" />
-                      </>
-                    ) : null}
+                    {item.kind} · {item.issuer}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1377,21 +1609,51 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               </div>
             ))}
 
+          {domain === 'courses' &&
+            courses.map((item) => (
+              <div key={item.id} className="p-4 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    {item.title}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {item.provider} · {item.period}
+                    {item.credentialId ? ` · ID: ${item.credentialId}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`Edit ${item.title}`}
+                    onClick={() => {
+                      setEditingId(item.id);
+                      setCourseForm(item);
+                    }}
+                    className="p-2 rounded border border-slate-200 dark:border-slate-700"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${item.title}`}
+                    onClick={() => handleDelete('courses', item.id, item.title)}
+                    className="p-2 rounded border border-slate-200 dark:border-slate-700 text-red-600"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+
           {domain === 'education' &&
             education.map((item) => (
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    <HighlightSampleText text={item.degree} />
+                    {item.degree}
                   </p>
                   <p className="text-xs text-slate-500">
-                    <HighlightSampleText text={`${item.institution} · ${item.period}`} />
-                    {item.isSample ? (
-                      <>
-                        {' · '}
-                        <HighlightSampleText text="Sample" />
-                      </>
-                    ) : null}
+                    {item.institution} · {item.period}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1423,16 +1685,10 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    <HighlightSampleText text={item.title} />
+                    {item.title}
                   </p>
                   <p className="text-xs text-slate-500">
-                    <HighlightSampleText text={`${item.category} · ${item.date}`} />
-                    {item.isSample ? (
-                      <>
-                        {' · '}
-                        <HighlightSampleText text="Sample" />
-                      </>
-                    ) : null}
+                    {item.category} · {item.date}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1464,16 +1720,10 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
               <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    <HighlightSampleText text={item.title} />
+                    {item.title}
                   </p>
                   <p className="text-xs text-slate-500">
-                    <HighlightSampleText text={item.category} /> · {item.readingTimeMinutes} min · {item.isPublished ? 'Published' : 'Draft'}
-                    {item.isSample ? (
-                      <>
-                        {' · '}
-                        <HighlightSampleText text="Sample" />
-                      </>
-                    ) : null}
+                    {item.category} · {item.readingTimeMinutes} min · {item.isPublished ? 'Published' : 'Draft'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1511,16 +1761,10 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                      <HighlightSampleText text={item.title} />
+                      {item.title}
                     </p>
                     <p className="text-xs text-slate-500">
-                      <HighlightSampleText text={item.category} /> · {item.isPublished ? 'Published' : 'Hidden'}
-                      {item.isSample ? (
-                        <>
-                          {' · '}
-                          <HighlightSampleText text="Sample" />
-                        </>
-                      ) : null}
+                      {item.category} · {item.isPublished ? 'Published' : 'Hidden'}
                     </p>
                   </div>
                 </div>
@@ -1558,13 +1802,24 @@ export function AdminContentCrud({ domain }: { domain: CrudDomain }) {
                 <div key={item.id} className="p-4 flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                      <HighlightSampleText text={`${item.authorName} — ${item.organization}`} />
+                      {item.authorName} — {item.organization}
                     </p>
                     <p className="text-xs text-slate-500 truncate">
-                      <HighlightSampleText text={item.quote} />
+                      {item.quote}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Edit testimonial from ${item.authorName}`}
+                      onClick={() => {
+                        setEditingId(item.id);
+                        setTestForm(item);
+                      }}
+                      className="p-2 rounded border border-slate-200 dark:border-slate-700"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       aria-label={`Delete testimonial from ${item.authorName}`}
